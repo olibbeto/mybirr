@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ethDaysInMonth,
   ethMonthName,
@@ -43,8 +43,10 @@ export function DateField({
   const [ey, setEy] = useState(initialParsed ? String(initialParsed.year) : '');
   const [em, setEm] = useState(initialParsed ? String(initialParsed.month) : '1');
   const [ed, setEd] = useState(initialParsed ? String(initialParsed.day) : '');
+  const lastEmittedRef = useRef<string | null>(null);
 
   const setIso = (next: string) => {
+    lastEmittedRef.current = next;
     if (!controlled) setInternal(next);
     onChange?.(next);
   };
@@ -54,6 +56,10 @@ export function DateField({
   }, [defaultValue, controlled]);
 
   useEffect(() => {
+    if (lastEmittedRef.current === iso) {
+      lastEmittedRef.current = null;
+      return;
+    }
     if (iso && /^\d{4}-\d{2}-\d{2}$/.test(iso)) {
       const e = gregorianToEthiopian(iso);
       setEy(String(e.year));
@@ -81,14 +87,23 @@ export function DateField({
   }
 
   const updateFromEth = (ny: string, nm: string, nd: string) => {
-    setEy(ny);
+    const cleanY = ny.replace(/\D/g, '').slice(0, 4);
+    const cleanD = nd.replace(/\D/g, '').slice(0, 2);
+    setEy(cleanY);
     setEm(nm);
-    setEd(nd);
-    if (!ny || !nm || !nd) {
+    setEd(cleanD);
+
+    if (!cleanY && !cleanD) {
       if (allowEmpty) setIso('');
       return;
     }
-    const y = Number(ny), m = Number(nm), dayNum = Number(nd);
+    if (cleanY.length !== 4 || !cleanD) return;
+
+    const y = Number(cleanY);
+    const m = Number(nm);
+    const dayNum = Number(cleanD);
+    if (y < 1990 || y > 2100 || dayNum < 1) return;
+
     const maxDay = ethDaysInMonth(y, m);
     const clamped = Math.min(Math.max(dayNum, 1), maxDay || 30);
     const g = ethiopianToGregorian(y, m, clamped);
@@ -98,7 +113,8 @@ export function DateField({
     }
   };
 
-  const maxDay = ey ? ethDaysInMonth(Number(ey), Number(em)) : 30;
+  const parsedY = ey.length === 4 ? Number(ey) : 2019;
+  const maxDay = ethDaysInMonth(parsedY, Number(em)) || 30;
 
   return (
     <div className={`min-w-0 space-y-1 ${className}`}>
@@ -106,10 +122,9 @@ export function DateField({
       <input type="hidden" name={name} value={iso} required={required} />
       <div className="grid grid-cols-[1fr_1.5fr_0.9fr] gap-1.5">
         <input
-          type="number"
+          type="text"
           inputMode="numeric"
-          min={1990}
-          max={2100}
+          maxLength={4}
           required={required}
           placeholder={d.common.ethYear}
           aria-label={`${label} — ${d.common.ethYear}`}
@@ -126,10 +141,9 @@ export function DateField({
           ))}
         </select>
         <input
-          type="number"
+          type="text"
           inputMode="numeric"
-          min={1}
-          max={maxDay || 30}
+          maxLength={2}
           required={required}
           placeholder={d.common.ethDay}
           aria-label={`${label} — ${d.common.ethDay}`}
