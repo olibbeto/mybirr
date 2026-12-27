@@ -57,3 +57,15 @@
 .animate-otp-pop { animation: otp-pop 340ms cubic-bezier(0.22, 1, 0.36, 1) both; }
 .animate-otp-shake { animation: otp-shake 380ms ease-in-out; }
 .animate-otp-float { animation: otp-float 2.6s ease-in-out infinite; }
+
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.skeleton {
+  background: linear-gradient(90deg, #e9edf4 25%, #f5f7fb 50%, #e9edf4 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.35s ease-in-out infinite;
+  border-radius: 10px;
+}

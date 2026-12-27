@@ -1,41 +1,75 @@
 import Link from 'next/link';
+import { Suspense } from 'react';
 import { confirmRecurring, skipRecurring } from '@/app/actions/data';
 import { ActionForm } from '@/components/ActionForm';
 import { Breakdown, IncomeExpense, type Month } from '@/components/Charts';
+import { ChartsSkeleton } from '@/components/Skeletons';
 import { TransactionForm } from '@/components/TransactionForm';
 import { TxList } from '@/components/TxList';
 import { requireUser } from '@/lib/auth';
 import { formatDisplayDate, formatFullDate, monthEnd, monthStart, todayISO } from '@/lib/dates';
-import { ethPeriodBounds } from '@/lib/ethiopian';
-import { fmt, getDict } from '@/lib/i18n';
+import { ethPeriodBounds, type CalendarMode } from '@/lib/ethiopian';
+import { fmt, getDict, type Locale } from '@/lib/i18n';
 import { formatMoney } from '@/lib/money';
 import { filteredTransactions, loadLists, type RecurringRule, type Tx } from '@/lib/transactions';
 
 export const metadata = { title: 'Dashboard' };
 
-export default async function Dashboard() {
-  const { supabase, profile, locale, calendar } = await requireUser();
+async function DashboardCharts({
+  today,
+  cur,
+  locale,
+  calendar,
+}: {
+  today: string;
+  cur: string;
+  locale: Locale;
+  calendar: CalendarMode;
+}) {
+  const { supabase } = await requireUser();
   const d = getDict(locale);
-  const today = todayISO(), cur = profile.preferred_currency;
   const period = calendar === 'ethiopian'
     ? ethPeriodBounds(today)
     : { start: monthStart(today), end: monthEnd(today) };
 
-  const [lists, totals, recent, spending, months, dueRes, loanRes] = await Promise.all([
+  const [spending, months] = await Promise.all([
+    supabase.rpc('category_spending', { p_from: period.start, p_to: period.end }),
+    calendar === 'ethiopian'
+      ? supabase.rpc('eth_monthly_report', { p_today: today, p_months: 6 })
+      : supabase.rpc('monthly_report', { p_today: today, p_months: 6 }),
+  ]);
+  if (spending.error || months.error) throw new Error('Could not load dashboard charts.');
+
+  return (
+    <section className="grid items-start gap-3 lg:grid-cols-2">
+      <div className="card">
+        <h2>{d.dashboard.spendingThisMonth}</h2>
+        <Breakdown rows={spending.data ?? []} currency={cur} locale={locale} />
+      </div>
+      <div className="card">
+        <h2>{d.dashboard.lastSixMonths}</h2>
+        <IncomeExpense months={(months.data ?? []) as Month[]} currency={cur} locale={locale} calendar={calendar} />
+      </div>
+    </section>
+  );
+}
+
+export default async function Dashboard() {
+  const { supabase, profile, locale, calendar } = await requireUser();
+  const d = getDict(locale);
+  const today = todayISO(), cur = profile.preferred_currency;
+
+  const [lists, totals, recent, dueRes, loanRes] = await Promise.all([
     loadLists(supabase),
     (calendar === 'ethiopian'
       ? supabase.rpc('eth_dashboard_totals', { p_date: today })
       : supabase.rpc('dashboard_totals', { p_month: monthStart(today) })
     ).single(),
     filteredTransactions(supabase, {}).limit(6),
-    supabase.rpc('category_spending', { p_from: period.start, p_to: period.end }),
-    calendar === 'ethiopian'
-      ? supabase.rpc('eth_monthly_report', { p_today: today, p_months: 6 })
-      : supabase.rpc('monthly_report', { p_today: today, p_months: 6 }),
     supabase.from('recurring_transactions').select('*').eq('active', true).lte('next_due_date', today).order('next_due_date'),
     supabase.rpc('loan_summary').single(),
   ]);
-  if (totals.error || recent.error || spending.error || months.error) throw new Error('Could not load the dashboard.');
+  if (totals.error || recent.error) throw new Error('Could not load the dashboard.');
 
   const t = totals.data as Record<'total_balance' | 'income' | 'expense' | 'month_income' | 'month_expense', number>;
   const loans = (loanRes.data ?? { total_lent: 0, total_borrowed: 0, open_lent_count: 0, open_borrowed_count: 0 }) as {
@@ -151,16 +185,9 @@ export default async function Dashboard() {
         </div>
       </section>
 
-      <section className="grid items-start gap-3 lg:grid-cols-2">
-        <div className="card">
-          <h2>{d.dashboard.spendingThisMonth}</h2>
-          <Breakdown rows={spending.data ?? []} currency={cur} locale={locale} />
-        </div>
-        <div className="card">
-          <h2>{d.dashboard.lastSixMonths}</h2>
-          <IncomeExpense months={(months.data ?? []) as Month[]} currency={cur} locale={locale} calendar={calendar} />
-        </div>
-      </section>
+      <Suspense fallback={<ChartsSkeleton />}>
+        <DashboardCharts today={today} cur={cur} locale={locale} calendar={calendar} />
+      </Suspense>
     </>
   );
 }

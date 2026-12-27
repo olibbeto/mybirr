@@ -1,1 +1,5 @@
-export default function Loading() { return <p role="status" className="empty">Loading your finances…</p>; }
+import { GenericPageSkeleton } from '@/components/Skeletons';
+
+export default function Loading() {
+  return <GenericPageSkeleton />;
+}

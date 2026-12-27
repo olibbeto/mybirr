@@ -16,6 +16,7 @@ export function Nav({ locale }: { locale: Locale }) {
           <Link
             key={l}
             href={'/' + l}
+            prefetch
             aria-current={active ? 'page' : undefined}
             className={`whitespace-nowrap border-b-[3px] px-3 py-2.5 text-sm font-semibold ${active ? 'border-mint text-white' : 'border-transparent text-[#b7c2d4] hover:text-white'}`}
           >
