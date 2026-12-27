@@ -1,0 +1,295 @@
+'use server';
+import { revalidatePath } from 'next/cache';
+import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
+import { requireUser } from '@/lib/auth';
+import { isDate, monthStart, todayISO } from '@/lib/dates';
+import { LOCALE_COOKIE, normalizeLocale } from '@/lib/i18n';
+import { CURRENCIES, parseAmount } from '@/lib/money';
+import { ACCOUNT_TYPES } from '@/lib/transactions';
+import { dbState, type State } from './state';
+
+// user_id is never read from the form: Postgres fills it from auth.uid() and RLS enforces it.
+const text = (fd: FormData, k: string) => String(fd.get(k) ?? '').trim();
+const done = (error: Parameters<typeof dbState>[0], ok: string) => {
+  revalidatePath('/', 'layout');
+  return dbState(error, ok);
+};
+
+export async function saveAccount(_: State, fd: FormData): Promise<State> {
+  const { supabase } = await requireUser();
+  const overdraft = fd.get('allow_overdraft') === 'on';
+  const opening = parseAmount(fd.get('opening_balance'), { allowZero: true, allowNegative: overdraft });
+  const name = text(fd, 'account_name');
+  const type = text(fd, 'account_type');
+  if (!name || !(type in ACCOUNT_TYPES)) return { error: 'Enter an account name and type.' };
+  if (opening === null) return { error: 'Enter the opening balance as a number with up to 2 decimals.' };
+  const row = { account_name: name, account_type: type, opening_balance: opening, allow_overdraft: overdraft };
+  const id = text(fd, 'id');
+  const { error } = id
+    ? await supabase.from('accounts').update(row).eq('id', id).select('id').single()
+    : await supabase.from('accounts').insert(row);
+  return done(error, id ? 'Account saved.' : 'Account created.');
+}
+
+export async function archiveAccount(_: State, fd: FormData): Promise<State> {
+  const { supabase } = await requireUser();
+  const restore = fd.get('restore') === '1';
+  const { error } = await supabase.from('accounts').update({ archived_at: restore ? null : new Date().toISOString() }).eq('id', text(fd, 'id')).select('id').single();
+  return done(error, restore ? 'Account restored.' : 'Account archived.');
+}
+
+export async function saveTransaction(_: State, fd: FormData): Promise<State> {
+  const { supabase } = await requireUser();
+  const type = text(fd, 'transaction_type');
+  const amount = parseAmount(fd.get('amount'));
+  const rawFee = text(fd, 'fee');
+  const fee = type === 'income' || !rawFee ? '0' : parseAmount(rawFee, { allowZero: true });
+  const date = text(fd, 'transaction_date');
+  const description = text(fd, 'description');
+  if (!['income', 'expense', 'transfer'].includes(type)) return { error: 'Choose a transaction type.' };
+  if (!amount) return { error: 'Enter an amount greater than zero, with up to 2 decimals.' };
+  if (fee === null) return { error: 'Enter the fee as zero or a positive number with up to 2 decimals.' };
+  if (!isDate(date)) return { error: 'Choose a valid date.' };
+  if (!description) return { error: 'Add a description.' };
+  const transfer = type === 'transfer';
+  const row = {
+    transaction_type: type, amount, fee, description, transaction_date: date,
+    account_id: text(fd, 'account_id'),
+    destination_account_id: transfer ? text(fd, 'destination_account_id') : null,
+    category_id: transfer ? null : text(fd, 'category_id') || null,
+  };
+  if (!row.account_id) return { error: 'Choose an account.' };
+  if (transfer && row.account_id === row.destination_account_id) return { error: 'Choose two different accounts.' };
+  if (type === 'expense' && !row.category_id) return { error: 'Choose a category.' };
+  const id = text(fd, 'id');
+  const { error } = id
+    ? await supabase.from('transactions').update(row).eq('id', id).select('id').single()
+    : await supabase.from('transactions').insert(row);
+  const state = done(error, transfer ? 'Transfer recorded.' : 'Transaction saved.');
+  if (id && !error) redirect('/transactions');
+  return state;
+}
+
+export async function deleteTransaction(_: State, fd: FormData): Promise<State> {
+  const { supabase } = await requireUser();
+  const { error } = await supabase.from('transactions').delete().eq('id', text(fd, 'id')).select('id').single();
+  return done(error, 'Transaction deleted.');
+}
+
+// Recurring transactions
+export async function saveRecurring(_: State, fd: FormData): Promise<State> {
+  const { supabase } = await requireUser();
+  const type = text(fd, 'transaction_type');
+  const frequency = text(fd, 'frequency');
+  const amount = parseAmount(fd.get('amount'));
+  const rawFee = text(fd, 'fee');
+  const fee = type === 'income' || !rawFee ? '0' : parseAmount(rawFee, { allowZero: true });
+  const startDate = text(fd, 'start_date');
+  const description = text(fd, 'description');
+  if (!['income', 'expense', 'transfer'].includes(type)) return { error: 'Choose a transaction type.' };
+  if (!['weekly', 'monthly', 'ethiopian_monthly'].includes(frequency)) return { error: 'Choose a frequency.' };
+  if (!amount) return { error: 'Enter an amount greater than zero, with up to 2 decimals.' };
+  if (fee === null) return { error: 'Enter the fee as zero or a positive number with up to 2 decimals.' };
+  if (!isDate(startDate)) return { error: 'Choose a valid start date.' };
+  if (!description) return { error: 'Add a description.' };
+  const transfer = type === 'transfer';
+  const row = {
+    transaction_type: type,
+    frequency,
+    amount,
+    fee,
+    description,
+    start_date: startDate,
+    next_due_date: startDate,
+    account_id: text(fd, 'account_id'),
+    destination_account_id: transfer ? text(fd, 'destination_account_id') : null,
+    category_id: transfer ? null : text(fd, 'category_id') || null,
+  };
+  if (!row.account_id) return { error: 'Choose an account.' };
+  if (transfer && row.account_id === row.destination_account_id) return { error: 'Choose two different accounts.' };
+  if (type === 'expense' && !row.category_id) return { error: 'Choose a category.' };
+  const { error } = await supabase.from('recurring_transactions').insert(row);
+  return done(error, 'Recurring schedule created.');
+}
+
+export async function toggleRecurring(_: State, fd: FormData): Promise<State> {
+  const { supabase } = await requireUser();
+  const active = fd.get('active') === '1';
+  const { error } = await supabase.from('recurring_transactions').update({ active }).eq('id', text(fd, 'id')).select('id').single();
+  return done(error, active ? 'Schedule resumed.' : 'Schedule paused.');
+}
+
+export async function deleteRecurring(_: State, fd: FormData): Promise<State> {
+  const { supabase } = await requireUser();
+  const { error } = await supabase.from('recurring_transactions').delete().eq('id', text(fd, 'id')).select('id').single();
+  return done(error, 'Recurring schedule deleted.');
+}
+
+export async function confirmRecurring(_: State, fd: FormData): Promise<State> {
+  const { supabase } = await requireUser();
+  const id = text(fd, 'id');
+  const dueDate = text(fd, 'due_date');
+  if (!id || !isDate(dueDate)) return { error: 'Invalid recurring item.' };
+  const { error } = await supabase.rpc('confirm_recurring', { p_recurring: id, p_due_date: dueDate });
+  return done(error, 'Transaction posted.');
+}
+
+export async function skipRecurring(_: State, fd: FormData): Promise<State> {
+  const { supabase } = await requireUser();
+  const id = text(fd, 'id');
+  const dueDate = text(fd, 'due_date');
+  if (!id || !isDate(dueDate)) return { error: 'Invalid recurring item.' };
+  const { error } = await supabase.rpc('skip_recurring', { p_recurring: id, p_due_date: dueDate });
+  return done(error, 'Due item skipped.');
+}
+
+// Loans and debts
+export async function saveLoan(_: State, fd: FormData): Promise<State> {
+  const { supabase } = await requireUser();
+  const direction = text(fd, 'direction');
+  const counterparty = text(fd, 'counterparty');
+  const principal = parseAmount(fd.get('principal'));
+  const loanDate = text(fd, 'loan_date');
+  const dueDate = text(fd, 'due_date');
+  const accountId = text(fd, 'account_id') || null;
+  const notes = text(fd, 'notes');
+  if (!['lent', 'borrowed'].includes(direction)) return { error: 'Choose loan direction.' };
+  if (!counterparty) return { error: 'Enter the person or organization.' };
+  if (!principal) return { error: 'Enter a principal amount greater than zero.' };
+  if (!isDate(loanDate)) return { error: 'Choose a valid loan date.' };
+  if (dueDate && !isDate(dueDate)) return { error: 'Choose a valid due date.' };
+  if (dueDate && dueDate < loanDate) return { error: 'Due date cannot be before the loan date.' };
+  const id = text(fd, 'id');
+  const row = { direction, counterparty, principal, loan_date: loanDate, due_date: dueDate || null, account_id: accountId, notes };
+  const { error } = id
+    ? await supabase.from('loans').update(row).eq('id', id).select('id').single()
+    : await supabase.from('loans').insert(row);
+  return done(error, id ? 'Loan updated.' : 'Loan recorded.');
+}
+
+export async function deleteLoan(_: State, fd: FormData): Promise<State> {
+  const { supabase } = await requireUser();
+  const { error } = await supabase.from('loans').delete().eq('id', text(fd, 'id')).select('id').single();
+  return done(error, 'Loan deleted.');
+}
+
+export async function addRepayment(_: State, fd: FormData): Promise<State> {
+  const { supabase } = await requireUser();
+  const loanId = text(fd, 'loan_id');
+  const amount = parseAmount(fd.get('amount'));
+  const repaymentDate = text(fd, 'repayment_date');
+  const accountId = text(fd, 'account_id') || null;
+  const note = text(fd, 'note');
+  if (!loanId) return { error: 'Loan not found.' };
+  if (!amount) return { error: 'Enter a repayment amount greater than zero.' };
+  if (!isDate(repaymentDate)) return { error: 'Choose a valid repayment date.' };
+  const { error } = await supabase.from('loan_repayments').insert({
+    loan_id: loanId, amount, repayment_date: repaymentDate, account_id: accountId, note,
+  });
+  return done(error, 'Repayment recorded.');
+}
+
+export async function deleteRepayment(_: State, fd: FormData): Promise<State> {
+  const { supabase } = await requireUser();
+  const { error } = await supabase.from('loan_repayments').delete().eq('id', text(fd, 'id')).select('id').single();
+  return done(error, 'Repayment deleted.');
+}
+
+export async function addCategory(_: State, fd: FormData): Promise<State> {
+  const { supabase } = await requireUser();
+  const name = text(fd, 'name');
+  if (!name) return { error: 'Enter a category name.' };
+  const { error } = await supabase.from('categories').insert({ name, category_type: text(fd, 'category_type') });
+  return done(error, 'Category added.');
+}
+
+export async function deleteCategory(_: State, fd: FormData): Promise<State> {
+  const { supabase } = await requireUser();
+  const { error } = await supabase.from('categories').delete().eq('id', text(fd, 'id'));
+  return done(error, 'Category removed.');
+}
+
+export async function saveBudget(_: State, fd: FormData): Promise<State> {
+  const { supabase } = await requireUser();
+  const amount = parseAmount(fd.get('amount'));
+  if (!amount) return { error: 'Enter a limit greater than zero.' };
+  const { error } = await supabase.rpc('set_budget', { p_category: text(fd, 'category_id'), p_amount: amount, p_start: monthStart(todayISO()) });
+  return done(error, 'Budget saved.');
+}
+
+export async function deleteBudget(_: State, fd: FormData): Promise<State> {
+  const { supabase } = await requireUser();
+  const { error } = await supabase.from('budgets').delete().eq('category_id', text(fd, 'category_id'));
+  return done(error, 'Budget removed.');
+}
+
+export async function saveGoal(_: State, fd: FormData): Promise<State> {
+  const { supabase } = await requireUser();
+  const name = text(fd, 'name');
+  const target = parseAmount(fd.get('target_amount'));
+  const current = parseAmount(fd.get('current_amount') || '0', { allowZero: true });
+  const date = text(fd, 'target_date');
+  if (!name || !target || current === null) return { error: 'Enter a name, a target above zero and a saved amount.' };
+  if (date && !isDate(date)) return { error: 'Choose a valid date.' };
+  const id = text(fd, 'id');
+  const row = { name, target_amount: target, target_date: date || null };
+  const { error } = id
+    ? await supabase.from('savings_goals').update(row).eq('id', id).select('id').single()
+    : await supabase.from('savings_goals').insert({ ...row, current_amount: current });
+  return done(error, 'Goal saved.');
+}
+
+export async function adjustGoal(_: State, fd: FormData): Promise<State> {
+  const { supabase } = await requireUser();
+  const amount = parseAmount(fd.get('delta'), { allowNegative: true });
+  if (!amount) return { error: 'Enter an amount. Use a minus sign to take money out.' };
+  const { error } = await supabase.rpc('adjust_goal', { p_goal: text(fd, 'id'), p_delta: amount });
+  return done(error, 'Goal updated.');
+}
+
+export async function deleteGoal(_: State, fd: FormData): Promise<State> {
+  const { supabase } = await requireUser();
+  const { error } = await supabase.from('savings_goals').delete().eq('id', text(fd, 'id'));
+  return done(error, 'Goal deleted.');
+}
+
+export async function saveProfile(_: State, fd: FormData): Promise<State> {
+  const { supabase, userId, profile } = await requireUser();
+  const currency = text(fd, 'preferred_currency');
+  if (!(CURRENCIES as readonly string[]).includes(currency)) return { error: 'Choose a currency.' };
+  const onboarding = fd.get('onboarding') === '1';
+  if (!onboarding && currency !== profile.preferred_currency && fd.get('confirm_currency') !== 'on')
+    return { error: 'Tick the box to confirm that amounts will be relabelled, not converted.' };
+  const row: Record<string, unknown> = { preferred_currency: currency };
+  if (fd.has('full_name')) row.full_name = text(fd, 'full_name');
+  if (fd.has('username')) {
+    const u = text(fd, 'username').replace(/^@/, '').toLowerCase();
+    if (u && !/^[a-zA-Z0-9_.-]{3,30}$/.test(u)) {
+      return { error: 'Username must be 3–30 characters using letters, numbers, _, ., or -.' };
+    }
+    row.username = u || null;
+  }
+  if (fd.has('calendar_mode')) {
+    const cal = text(fd, 'calendar_mode');
+    if (cal === 'gregorian' || cal === 'ethiopian') row.calendar_mode = cal;
+  }
+  if (fd.has('preferred_language')) {
+    const lang = normalizeLocale(text(fd, 'preferred_language'));
+    row.preferred_language = lang;
+    const store = await cookies();
+    store.set(LOCALE_COOKIE, lang, { path: '/', sameSite: 'lax', maxAge: 60 * 60 * 24 * 365 });
+  }
+  const { error } = await supabase.from('profiles').update(row).eq('id', userId);
+  if (!error && onboarding) redirect('/onboarding?step=accounts');
+  return done(error, 'Settings saved.');
+}
+
+export async function finishOnboarding() {
+  const { supabase, userId } = await requireUser();
+  const { count } = await supabase.from('accounts').select('id', { count: 'exact', head: true });
+  if (!count) redirect('/onboarding?step=accounts');
+  const { error } = await supabase.from('profiles').update({ onboarded_at: new Date().toISOString() }).eq('id', userId);
+  if (error) throw new Error('Could not finish setup. Try again.');
+  redirect('/dashboard');
+}

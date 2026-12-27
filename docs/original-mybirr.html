@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#101827">
+<title>MyBirr — Personal Finance</title>
+<style>
+:root{--bg:#f4f6fa;--card:#fff;--ink:#172033;--muted:#738096;--line:#e7ebf2;--green:#16845b;--red:#d64c57;--blue:#4263eb;--nav:#101827;--soft:#edf7f2;--shadow:0 8px 28px rgba(22,34,54,.06)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif}
+header{background:var(--nav);color:#fff;padding:22px max(20px,calc((100% - 1120px)/2));display:flex;justify-content:space-between;align-items:center;gap:12px}
+.brand{font-size:22px;font-weight:800;letter-spacing:-.6px}.brand span{color:#65d6a5}.subbrand{font-size:12px;color:#b7c2d4;margin-top:2px}
+.wrap{max-width:1120px;margin:26px auto;padding:0 18px 50px}.topline{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}.topline h1{font-size:23px;margin:0}.muted{color:var(--muted)}.small{font-size:12px}
+button,.btn{border:0;border-radius:10px;padding:11px 15px;font-weight:700;cursor:pointer;background:var(--green);color:#fff;font-size:14px}
+button.secondary{background:#eef1f6;color:#293449}button.danger{background:#fff0f0;color:var(--red)}button:hover{filter:brightness(.97)}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:var(--shadow)}
+.balance-card{background:linear-gradient(135deg,#123b31,#167b57);color:white;border:0}.balance-card .muted{color:#c5e4d8}.metric{font-size:25px;font-weight:800;letter-spacing:-.6px;margin-top:6px}.metric-label{font-size:12px;color:var(--muted)}.balance-card .metric-label{color:#c5e4d8}
+.section{margin-top:22px}.section-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:10px}.section h2{font-size:17px;margin:0}
+.accounts{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.account{display:flex;justify-content:space-between;align-items:center;gap:10px}.account-name{font-weight:700}.account-type{font-size:12px;color:var(--muted)}.account-amount{font-weight:800;white-space:nowrap}
+.content-grid{display:grid;grid-template-columns:1.05fr 1.5fr;gap:14px}.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:11px}.field{display:flex;flex-direction:column;gap:6px}.field.full{grid-column:1/-1}label{font-size:12px;font-weight:700;color:#596579}input,select{width:100%;border:1px solid #dce2eb;background:#fff;border-radius:9px;padding:11px 12px;font:inherit;color:var(--ink);outline:none}input:focus,select:focus{border-color:var(--green);box-shadow:0 0 0 3px #16845b18}.radio-row{display:flex;gap:8px}.radio-row button{flex:1;background:#eef1f6;color:#344055}.radio-row button.active{background:var(--green);color:#fff}
+.tx-list{display:flex;flex-direction:column}.tx{display:grid;grid-template-columns: minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:13px 0;border-bottom:1px solid var(--line)}.tx:last-child{border-bottom:0}.tx-title{font-weight:700}.tx-meta{font-size:12px;color:var(--muted)}.tx-amount{font-weight:800;white-space:nowrap}.income{color:var(--green)}.expense{color:var(--red)}.transfer{color:var(--blue)}
+.pill{display:inline-block;border-radius:99px;padding:3px 8px;font-size:11px;font-weight:700;background:#eef1f6;color:#596579;margin-left:5px}
+.empty{padding:25px 8px;text-align:center;color:var(--muted);font-size:13px}.actions{display:flex;gap:8px;flex-wrap:wrap}.filterbar{display:flex;gap:8px;align-items:center}.filterbar select{width:auto;min-width:120px;padding:8px}
+.note{background:#f0f6ff;border:1px solid #dce8ff;color:#425574;padding:12px 14px;border-radius:12px;font-size:12px;margin-top:16px}
+footer{text-align:center;color:var(--muted);font-size:11px;margin-top:22px}
+@media(max-width:800px){.grid{grid-template-columns:repeat(2,1fr)}.accounts{grid-template-columns:1fr}.content-grid{grid-template-columns:1fr}}
+@media(max-width:480px){header{padding:17px}.wrap{margin:18px auto;padding:0 12px 35px}.topline{align-items:flex-start;flex-direction:column}.grid{gap:9px}.card{padding:14px}.metric{font-size:21px}.form-grid{grid-template-columns:1fr}.field.full{grid-column:auto}.tx{grid-template-columns:minmax(0,1fr) auto}.tx .tx-actions{grid-column:1/-1;text-align:right}.filterbar{width:100%}.filterbar select{flex:1;min-width:0}}
+</style>
+</head>
+<body>
+<header><div><div class="brand">My<span>Birr</span></div><div class="subbrand">Know where every birr goes.</div></div><div class="small" style="color:#c4cfdf">PERSONAL FINANCE TRACKER</div></header>
+<main class="wrap">
+  <div class="topline"><div><h1>Financial overview</h1><div class="muted small" id="today"></div></div><div class="actions"><button class="secondary" id="exportBtn">Export CSV</button><button class="secondary" id="resetBtn">Reset demo</button></div></div>
+  <section class="grid">
+    <div class="card balance-card"><div class="metric-label">Total available balance</div><div class="metric" id="totalBalance">0 ETB</div><div class="small muted">Across all accounts</div></div>
+    <div class="card"><div class="metric-label">Money received</div><div class="metric income" id="totalIncome">0 ETB</div><div class="small muted">All recorded income</div></div>
+    <div class="card"><div class="metric-label">Money spent</div><div class="metric expense" id="totalExpense">0 ETB</div><div class="small muted">All recorded expenses</div></div>
+    <div class="card"><div class="metric-label">This month's spending</div><div class="metric" id="monthExpense">0 ETB</div><div class="small muted">Expenses this month</div></div>
+  </section>
+  <section class="section">
+    <div class="section-head"><h2>My accounts</h2><button class="secondary" id="editAccountsBtn">Edit starting balances</button></div>
+    <div class="accounts" id="accounts"></div>
+  </section>
+  <section class="section content-grid">
+    <div class="card">
+      <div class="section-head"><h2>Add a transaction</h2></div>
+      <div class="radio-row" style="margin-bottom:14px">
+        <button class="active" data-kind="expense">Expense</button><button data-kind="income">Income</button><button data-kind="transfer">Transfer</button>
+      </div>
+      <form id="txForm" class="form-grid">
+        <div class="field full"><label for="description">Description</label><input id="description" required maxlength="70" placeholder="e.g. Uber to college"></div>
+        <div class="field"><label for="amount">Amount (ETB)</label><input id="amount" type="number" min="0.01" step="0.01" required placeholder="800"></div>
+        <div class="field"><label for="date">Date</label><input id="date" type="date" required></div>
+        <div class="field" id="categoryWrap"><label for="category">Category</label><select id="category"><option>Transportation</option><option>Food</option><option>Education</option><option>Shopping</option><option>Bills</option><option>Entertainment</option><option>Health</option><option>Other</option></select></div>
+        <div class="field" id="accountWrap"><label for="account">Account</label><select id="account"></select></div>
+        <div class="field full" id="sourceWrap" hidden><label for="source">From account</label><select id="source"></select></div>
+        <div class="field full" id="destinationWrap" hidden><label for="destination">To account</label><select id="destination"></select></div>
+        <div class="field full"><button type="submit" id="saveBtn">Save expense</button></div>
+      </form>
+      <div class="note">Transfers between your own accounts are not counted as income or spending. They simply move money from one balance to another.</div>
+    </div>
+    <div class="card">
+      <div class="section-head"><h2>Recent activity</h2><div class="filterbar"><select id="filter"><option value="all">All activity</option><option value="expense">Expenses</option><option value="income">Income</option><option value="transfer">Transfers</option></select></div></div>
+      <div class="tx-list" id="transactions"></div>
+    </div>
+  </section>
+  <footer>Your data is saved in this browser on this device. It is not connected to your bank or Telebirr account.</footer>
+</main>
+<script>
+const KEY='mybirr_v1';
+const defaultState={
+ accounts:[{id:'cbe',name:'CBE Bank',balance:15000},{id:'telebirr',name:'Telebirr',balance:8000},{id:'cash',name:'Cash',balance:7000}],
+ transactions:[],
+ kind:'expense'
+};
+let state=load();
+function load(){try{return JSON.parse(localStorage.getItem(KEY))||structuredClone(defaultState)}catch(e){return structuredClone(defaultState)}}
+function save(){localStorage.setItem(KEY,JSON.stringify(state))}
+const fmt=n=>new Intl.NumberFormat('en-ET',{maximumFractionDigits:2}).format(n)+' ETB';
+const $=id=>document.getElementById(id);
+const today=new Date(); $('today').textContent=today.toLocaleDateString(undefined,{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+$('date').value=today.toISOString().slice(0,10);
+function accountBalance(id){let a=state.accounts.find(x=>x.id===id);if(!a)return 0;let b=Number(a.balance)||0;state.transactions.forEach(t=>{if(t.kind==='income'&&t.account===id)b+=t.amount;if(t.kind==='expense'&&t.account===id)b-=t.amount;if(t.kind==='transfer'){if(t.source===id)b-=t.amount;if(t.destination===id)b+=t.amount}});return b}
+function totals(){let income=0,expense=0,month=0;const ym=today.toISOString().slice(0,7);state.transactions.forEach(t=>{if(t.kind==='income')income+=t.amount;if(t.kind==='expense'){expense+=t.amount;if(t.date.startsWith(ym))month+=t.amount}});return{income,expense,month,balance:state.accounts.reduce((s,a)=>s+accountBalance(a.id),0)}}
+function renderAccounts(){ $('accounts').innerHTML=state.accounts.map(a=>`<div class="card account"><div><div class="account-name">${esc(a.name)}</div><div class="account-type">Available balance</div></div><div class="account-amount">${fmt(accountBalance(a.id))}</div></div>`).join('')}
+function renderTotals(){let t=totals();$('totalBalance').textContent=fmt(t.balance);$('totalIncome').textContent=fmt(t.income);$('totalExpense').textContent=fmt(t.expense);$('monthExpense').textContent=fmt(t.month)}
+function renderSelects(){['account','source','destination'].forEach(id=>{$(id).innerHTML=state.accounts.map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join('')})}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function renderTx(){let filter=$('filter').value;let arr=[...state.transactions].sort((a,b)=>b.date.localeCompare(a.date)||b.created-b.created).filter(t=>filter==='all'||t.kind===filter);if(!arr.length){$('transactions').innerHTML='<div class="empty">No transactions yet. Add your first income or expense.</div>';return}
+$('transactions').innerHTML=arr.map(t=>{let sign=t.kind==='income'?'+':t.kind==='expense'?'−':'↔';let cls=t.kind;let detail=t.kind==='transfer'?`${nameOf(t.source)} → ${nameOf(t.destination)}`:`${esc(t.category||'Income')} · ${nameOf(t.account)}`;return `<div class="tx"><div><div class="tx-title">${esc(t.description)} <span class="pill">${t.kind}</span></div><div class="tx-meta">${esc(t.date)} · ${detail}</div></div><div class="tx-amount ${cls}">${sign} ${fmt(t.amount)}</div><div class="tx-actions"><button class="danger" style="padding:7px 9px;font-size:11px" onclick="removeTx('${t.id}')">Delete</button></div></div>`}).join('')}
+function nameOf(id){return esc(state.accounts.find(a=>a.id===id)?.name||'Account')}
+function render(){renderTotals();renderAccounts();renderSelects();renderTx();updateForm()}
+function setKind(k){state.kind=k;document.querySelectorAll('[data-kind]').forEach(b=>b.classList.toggle('active',b.dataset.kind===k));updateForm()}
+function updateForm(){let k=state.kind;$('categoryWrap').hidden=k!=='expense';$('accountWrap').hidden=k==='transfer';$('sourceWrap').hidden=k!=='transfer';$('destinationWrap').hidden=k!=='transfer';$('saveBtn').textContent=k==='expense'?'Save expense':k==='income'?'Save income':'Record transfer'}
+document.querySelectorAll('[data-kind]').forEach(b=>b.addEventListener('click',()=>setKind(b.dataset.kind)));
+$('txForm').addEventListener('submit',e=>{e.preventDefault();let amount=Number($('amount').value);if(!Number.isFinite(amount)||amount<=0){alert('Enter an amount greater than zero.');return}let t={id:crypto.randomUUID(),kind:state.kind,description:$('description').value.trim(),amount,date:$('date').value,created:Date.now()};if(!t.description){alert('Add a description.');return}if(t.kind==='transfer'){t.source=$('source').value;t.destination=$('destination').value;if(t.source===t.destination){alert('Choose two different accounts.');return}if(accountBalance(t.source)<amount){alert('Not enough money in the selected source account.');return}}else{t.account=$('account').value;if(t.kind==='expense'&&accountBalance(t.account)<amount){alert('This account does not have enough money for that expense.');return}if(t.kind==='expense')t.category=$('category').value}state.transactions.push(t);save();$('txForm').reset();$('date').value=today.toISOString().slice(0,10);render();});
+function removeTx(id){if(!confirm('Delete this transaction? Account balances will be recalculated.'))return;state.transactions=state.transactions.filter(t=>t.id!==id);save();render()}
+$('filter').addEventListener('change',renderTx);
+$('editAccountsBtn').addEventListener('click',()=>{let msg='Enter the starting balance for each account. This is the balance before the transactions recorded in MyBirr.\\n\\n';let next=[];for(let a of state.accounts){let v=prompt(`${a.name} starting balance (ETB):`,a.balance);if(v===null)return;let n=Number(v);if(!Number.isFinite(n)||n<0){alert('Please enter a valid non-negative amount.');return}next.push({...a,balance:n})}state.accounts=next;save();render()});
+$('exportBtn').addEventListener('click',()=>{let rows=[['Date','Type','Description','Amount ETB','Category','Account / From','To']];state.transactions.forEach(t=>rows.push([t.date,t.kind,t.description,t.amount,t.category||'',t.kind==='transfer'?nameOf(t.source):nameOf(t.account),t.kind==='transfer'?nameOf(t.destination):'']));let csv=rows.map(r=>r.map(x=>'"'+String(x??'').replace(/"/g,'""')+'"').join(',')).join('\\n');let blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});let url=URL.createObjectURL(blob);let a=document.createElement('a');a.href=url;a.download='mybirr-transactions.csv';a.click();URL.revokeObjectURL(url)});
+$('resetBtn').addEventListener('click',()=>{if(confirm('Reset MyBirr to the original demo balances and remove all transactions?')){state=structuredClone(defaultState);save();render()}});
+render();
+</script>
+</body></html>
