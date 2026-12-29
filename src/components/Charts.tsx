@@ -50,16 +50,24 @@ export function IncomeExpense({
   const max = Math.max(1, ...months.flatMap((m) => [Number(m.income), Number(m.expense)]));
   return (
     <div className="mt-4">
-      <div className="flex h-40 items-end gap-2" aria-hidden="true">
-        {months.map((m) => (
-          <div key={m.month} className="flex h-full flex-1 items-end justify-center gap-1">
-            <div className="w-1/3 rounded-t bg-birr" style={{ height: `${(Number(m.income) / max) * 100}%` }} title={`${d.reports.income} ${formatMoney(m.income, currency)}`} />
-            <div className="w-1/3 rounded-t bg-spend" style={{ height: `${(Number(m.expense) / max) * 100}%` }} title={`${d.reports.expenses} ${formatMoney(m.expense, currency)}`} />
+      <div className="overflow-x-auto pb-1">
+        <div className={months.length > 6 ? 'min-w-[580px]' : ''}>
+          <div className="flex h-40 items-end gap-2" aria-hidden="true">
+            {months.map((m) => (
+              <div key={m.month} className="flex h-full flex-1 items-end justify-center gap-1">
+                <div className="w-1/3 rounded-t bg-birr" style={{ height: `${(Number(m.income) / max) * 100}%` }} title={`${d.reports.income} ${formatMoney(m.income, currency)}`} />
+                <div className="w-1/3 rounded-t bg-spend" style={{ height: `${(Number(m.expense) / max) * 100}%` }} title={`${d.reports.expenses} ${formatMoney(m.expense, currency)}`} />
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
-      <div className="mt-1 flex gap-1 overflow-x-auto text-center text-[10px] text-muted sm:gap-2 sm:text-[11px]">
-        {months.map((m) => <span key={m.month} className="min-w-0 flex-1 truncate">{formatChartMonth(m, calendar, locale)}</span>)}
+          <div className="mt-1.5 flex gap-2 text-center text-[11px] text-muted">
+            {months.map((m) => (
+              <span key={m.month} className="flex-1 whitespace-nowrap">
+                {formatChartMonth(m, calendar, locale)}
+              </span>
+            ))}
+          </div>
+        </div>
       </div>
       <p className="hint mt-2">
         <span className="font-bold text-birr">{d.reports.chartLegendGreen}</span>{d.reports.chartLegendIsIncome}
