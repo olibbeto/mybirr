@@ -3,14 +3,26 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { getDict, type Locale } from '@/lib/i18n';
 
-const links = ['dashboard', 'transactions', 'recurring', 'loans', 'accounts', 'budgets', 'goals', 'reports', 'settings'] as const;
+export const NAV_LINKS = [
+  'dashboard',
+  'transactions',
+  'recurring',
+  'loans',
+  'accounts',
+  'budgets',
+  'goals',
+  'reports',
+  'settings',
+] as const;
+
+export type NavLinkId = (typeof NAV_LINKS)[number];
 
 export function Nav({ locale }: { locale: Locale }) {
   const path = usePathname();
   const d = getDict(locale);
   return (
-    <nav aria-label="Main" className="mx-auto flex max-w-[1120px] gap-1 overflow-x-auto px-3">
-      {links.map((l) => {
+    <nav aria-label="Main" className="mx-auto hidden max-w-[1120px] gap-1 overflow-x-auto px-3 md:flex">
+      {NAV_LINKS.map((l) => {
         const active = path.startsWith('/' + l);
         return (
           <Link
