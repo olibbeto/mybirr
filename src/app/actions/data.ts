@@ -265,8 +265,7 @@ export async function saveBudgetPlan(_: State, fd: FormData): Promise<State> {
     return { error: 'Choose a valid custom start and end date.' };
   }
 
-  const { error } = await supabase.from('budget_plans').upsert({
-    user_id: userId,
+  const row = {
     method,
     period_type: periodType,
     custom_start: periodType === 'custom' ? customStart : null,
@@ -277,9 +276,20 @@ export async function saveBudgetPlan(_: State, fd: FormData): Promise<State> {
     savings_pct: savings,
     debt_pct: debt,
     updated_at: new Date().toISOString(),
-  }, { onConflict: 'user_id' });
+  };
 
-  return done(error, 'Budget plan saved.');
+  const { data: existing, error: upErr } = await supabase
+    .from('budget_plans')
+    .update(row)
+    .eq('user_id', userId)
+    .select('user_id');
+
+  if (upErr) return done(upErr, 'Budget plan saved.');
+  if (!existing?.length) {
+    const { error: insErr } = await supabase.from('budget_plans').insert(row);
+    return done(insErr, 'Budget plan saved.');
+  }
+  return done(null, 'Budget plan saved.');
 }
 
 export async function applySmartBudget(_: State, fd: FormData): Promise<State> {
