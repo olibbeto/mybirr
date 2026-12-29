@@ -159,6 +159,8 @@ export const am: Dict = {
     owedToYou: 'የሚከፈልዎት',
     youOwe: 'የሚከፍሉት',
     manageLoans: 'ብድሮችን አስተዳድር',
+    netWorth: 'የተጣራ ሀብት (Net worth)',
+    netWorthFormula: 'ያለው {available} + የሚከፈልዎት {owed} − ዕዳ {debt}',
   },
   tx: {
     title: 'ግብይቶች',

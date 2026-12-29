@@ -58,7 +58,7 @@ export default async function Dashboard() {
   const d = getDict(locale);
   const today = todayISO(), cur = profile.preferred_currency;
 
-  const [lists, totals, recent, dueRes, loanRes] = await Promise.all([
+  const [lists, totals, recent, dueRes, nwRes] = await Promise.all([
     loadLists(supabase),
     (calendar === 'ethiopian'
       ? supabase.rpc('eth_dashboard_totals', { p_date: today })
@@ -66,14 +66,17 @@ export default async function Dashboard() {
     ).single(),
     filteredTransactions(supabase, {}).limit(6),
     supabase.from('recurring_transactions').select('*').eq('active', true).lte('next_due_date', today).order('next_due_date'),
-    supabase.rpc('loan_summary').single(),
+    supabase.rpc('net_worth_summary').single(),
   ]);
   if (totals.error || recent.error) throw new Error('Could not load the dashboard.');
 
   const t = totals.data as Record<'total_balance' | 'income' | 'expense' | 'month_income' | 'month_expense', number>;
-  const loans = (loanRes.data ?? { total_lent: 0, total_borrowed: 0, open_lent_count: 0, open_borrowed_count: 0 }) as {
-    total_lent: number; total_borrowed: number; open_lent_count: number; open_borrowed_count: number;
-  };
+  const nw = (nwRes.data ?? {
+    available_balance: t.total_balance,
+    owed_to_me: 0,
+    i_owe: 0,
+    net_worth: t.total_balance,
+  }) as { available_balance: number; owed_to_me: number; i_owe: number; net_worth: number };
   const dueItems = (dueRes.data ?? []) as RecurringRule[];
   const stats = [
     [d.dashboard.received, t.income, d.dashboard.allIncome, 'text-birr'],
@@ -138,19 +141,24 @@ export default async function Dashboard() {
         ))}
       </section>
 
-      {(Number(loans.total_lent) > 0 || Number(loans.total_borrowed) > 0) && (
-        <section className="card flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2>{d.dashboard.loansSummary}</h2>
-            <p className="hint">
-              {d.dashboard.owedToYou}: <b className="text-birr">{formatMoney(loans.total_lent, cur)}</b>
-              {' · '}
-              {d.dashboard.youOwe}: <b className="text-spend">{formatMoney(loans.total_borrowed, cur)}</b>
-            </p>
-          </div>
+      <section className="card flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-xs font-bold text-muted">{d.dashboard.netWorth}</p>
+          <p className={`metric mt-0.5! ${Number(nw.net_worth) < 0 ? 'text-spend' : 'text-deep'}`}>
+            {formatMoney(nw.net_worth, cur)}
+          </p>
+          <p className="hint mt-1">
+            {fmt(d.dashboard.netWorthFormula, {
+              available: formatMoney(nw.available_balance, cur),
+              owed: formatMoney(nw.owed_to_me, cur),
+              debt: formatMoney(nw.i_owe, cur),
+            })}
+          </p>
+        </div>
+        {(Number(nw.owed_to_me) > 0 || Number(nw.i_owe) > 0) && (
           <Link href="/loans" className="btn-soft">{d.dashboard.manageLoans}</Link>
-        </section>
-      )}
+        )}
+      </section>
 
       <section>
         <div className="mb-3 flex items-center justify-between gap-2">

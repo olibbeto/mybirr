@@ -157,6 +157,8 @@ export const en = {
     owedToYou: 'Owed to you',
     youOwe: 'You owe',
     manageLoans: 'Manage loans',
+    netWorth: 'Net worth',
+    netWorthFormula: 'Available {available} + Owed {owed} − Debt {debt}',
   },
   tx: {
     title: 'Transactions',
