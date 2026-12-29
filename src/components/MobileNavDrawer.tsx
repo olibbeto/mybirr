@@ -25,8 +25,10 @@ export function MobileNavDrawer({
     setOpen(false);
   }, [path]);
 
-  // Lock background scroll and handle Escape key
+  // Lock background scroll, notify FAB, and handle Escape key
   useEffect(() => {
+    document.body.dataset.drawerOpen = open ? 'true' : 'false';
+    window.dispatchEvent(new Event('mybirr:drawer'));
     if (!open) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -40,6 +42,8 @@ export function MobileNavDrawer({
     };
     window.addEventListener('keydown', onKey);
     return () => {
+      document.body.dataset.drawerOpen = 'false';
+      window.dispatchEvent(new Event('mybirr:drawer'));
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', onKey);
     };

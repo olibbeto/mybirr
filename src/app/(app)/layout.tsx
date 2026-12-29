@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { logout } from '@/app/actions/auth';
 import { Brand } from '@/components/Brand';
+import { FloatingQuickAdd } from '@/components/FloatingQuickAdd';
 import { LocaleSwitch } from '@/components/LocaleSwitch';
 import { MobileNavDrawer } from '@/components/MobileNavDrawer';
 import { Nav } from '@/components/Nav';
@@ -44,7 +45,8 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         </div>
         <Nav locale={locale} />
       </header>
-      <main className="mx-auto max-w-[1120px] space-y-5 px-3 py-6 pb-12 sm:px-[18px]">{children}</main>
+      <main className="mx-auto max-w-[1120px] space-y-5 px-3 pt-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:px-[18px] md:pb-12">{children}</main>
+      <FloatingQuickAdd locale={locale} />
       <footer className="px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-center text-[11px] text-muted">{d.footerNote}</footer>
     </>
   );
