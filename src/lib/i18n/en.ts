@@ -17,6 +17,9 @@ export const en = {
     goals: 'Goals',
     reports: 'Reports',
     settings: 'Settings',
+    groupMoney: 'Money',
+    groupPlanning: 'Planning',
+    groupMore: 'More',
   },
   common: {
     logOut: 'Log out',

@@ -19,6 +19,9 @@ export const am: Dict = {
     goals: 'ግቦች',
     reports: 'ሪፖርቶች',
     settings: 'ቅንብሮች',
+    groupMoney: 'ገንዘብ',
+    groupPlanning: 'ዕቅድ',
+    groupMore: 'ተጨማሪ',
   },
   common: {
     logOut: 'ውጣ',

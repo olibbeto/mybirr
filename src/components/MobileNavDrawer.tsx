@@ -5,7 +5,15 @@ import { useEffect, useRef, useState } from 'react';
 import { logout } from '@/app/actions/auth';
 import { getDict, type Locale } from '@/lib/i18n';
 import { Brand } from './Brand';
-import { NAV_LINKS, NavIcon } from './Nav';
+import { NavIcon, type NavLinkId } from './Nav';
+
+function getInitials(label: string): string {
+  const clean = label.trim();
+  if (!clean) return 'MB';
+  const parts = clean.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+  return clean.slice(0, 2).toUpperCase();
+}
 
 export function MobileNavDrawer({
   locale,
@@ -20,7 +28,6 @@ export function MobileNavDrawer({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
 
-  // Close automatically on route change
   useEffect(() => {
     setOpen(false);
   }, [path]);
@@ -53,6 +60,12 @@ export function MobileNavDrawer({
     setOpen(false);
     triggerRef.current?.focus();
   };
+
+  const groups: Array<{ label: string; items: readonly NavLinkId[] }> = [
+    { label: d.nav.groupMoney, items: ['dashboard', 'transactions', 'accounts'] },
+    { label: d.nav.groupPlanning, items: ['budgets', 'goals', 'recurring', 'loans'] },
+    { label: d.nav.groupMore, items: ['reports', 'settings'] },
+  ];
 
   return (
     <div className="md:hidden">
@@ -88,21 +101,29 @@ export function MobileNavDrawer({
         aria-modal="true"
         aria-label={locale === 'am' ? 'ዋና አሰሳ' : 'Main navigation'}
         aria-hidden={!open}
-        className={`fixed inset-y-0 left-0 z-50 flex w-[min(82vw,310px)] flex-col bg-navy text-white shadow-2xl transition-transform duration-250 ease-out pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] pl-[env(safe-area-inset-left)] ${
+        className={`fixed inset-y-0 left-0 z-50 flex w-[min(82vw,300px)] flex-col bg-navy text-white shadow-2xl transition-transform duration-250 ease-out pt-[max(0.85rem,env(safe-area-inset-top))] pb-[max(0.85rem,env(safe-area-inset-bottom))] pl-[env(safe-area-inset-left)] ${
           open ? 'translate-x-0' : '-translate-x-full pointer-events-none'
         }`}
       >
-        <div className="flex items-start justify-between gap-3 border-b border-white/10 px-4 pb-4">
+        <div className="flex items-start justify-between gap-3 border-b border-white/10 px-4 pb-3">
           <div className="min-w-0">
             <Brand locale={locale} />
-            <p className="mt-1.5 truncate text-xs text-[#c4cfdf]">{userLabel}</p>
+            <div className="mt-2.5 flex items-center gap-2">
+              <span
+                aria-hidden="true"
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-birr text-[11px] font-extrabold text-white"
+              >
+                {getInitials(userLabel)}
+              </span>
+              <p className="truncate text-xs font-medium text-[#d5deec]">{userLabel}</p>
+            </div>
           </div>
           <button
             ref={closeRef}
             type="button"
             onClick={close}
             aria-label={locale === 'am' ? 'ምናሌ ዝጋ' : 'Close navigation menu'}
-            className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-[10px] bg-white/10 text-white transition hover:bg-white/20"
+            className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[10px] bg-white/10 text-white transition hover:bg-white/20"
           >
             <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
               <path d="M18 6 6 18" />
@@ -111,43 +132,50 @@ export function MobileNavDrawer({
           </button>
         </div>
 
-        <nav aria-label="Mobile" className="flex-1 space-y-1 overflow-y-auto px-3 py-3">
-          {NAV_LINKS.map((l) => {
-            const active = path.startsWith('/' + l);
-            return (
-              <Link
-                key={l}
-                href={'/' + l}
-                prefetch
-                onClick={() => setOpen(false)}
-                aria-current={active ? 'page' : undefined}
-                className={`flex min-h-[44px] items-center gap-3 rounded-xl px-3.5 py-2.5 text-[15px] font-semibold transition ${
-                  active
-                    ? 'border-l-4 border-mint bg-white/12 text-white'
-                    : 'text-[#c4cfdf] hover:bg-white/8 hover:text-white'
-                }`}
-              >
-                <span className={active ? 'text-mint' : 'text-[#9aa8bf]'}>
-                  <NavIcon id={l} />
-                </span>
-                <span className="truncate">{d.nav[l]}</span>
-              </Link>
-            );
-          })}
+        <nav aria-label="Mobile" className="flex-1 space-y-3 overflow-y-auto px-3 py-2.5">
+          {groups.map((group) => (
+            <div key={group.label} className="space-y-0.5">
+              <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-[#8291a9]">
+                {group.label}
+              </p>
+              {group.items.map((l) => {
+                const active = path.startsWith('/' + l);
+                return (
+                  <Link
+                    key={l}
+                    href={'/' + l}
+                    prefetch
+                    onClick={() => setOpen(false)}
+                    aria-current={active ? 'page' : undefined}
+                    className={`flex min-h-[38px] items-center gap-2.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition ${
+                      active
+                        ? 'border-l-[3px] border-mint bg-white/12 text-white'
+                        : 'text-[#c4cfdf] hover:bg-white/8 hover:text-white'
+                    }`}
+                  >
+                    <span className={active ? 'text-mint' : 'text-[#9aa8bf]'}>
+                      <NavIcon id={l} className="h-4 w-4 shrink-0" />
+                    </span>
+                    <span className="truncate">{d.nav[l]}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          ))}
         </nav>
 
-        <div className="space-y-2 border-t border-white/10 px-4 pt-3">
+        <div className="flex items-center justify-between gap-3 border-t border-white/10 px-4 pt-2.5">
           <Link
             href="/quick-add"
             onClick={() => setOpen(false)}
-            className="btn w-full"
+            className="btn px-3! py-2! text-xs!"
           >
             + {d.common.quickAdd}
           </Link>
           <form action={logout}>
             <button
               type="submit"
-              className="btn w-full bg-white/10! text-white! hover:bg-white/15!"
+              className="cursor-pointer px-2 py-1.5 text-xs font-semibold text-[#b7c2d4] underline-offset-2 hover:text-white hover:underline"
             >
               {d.common.logOut}
             </button>
