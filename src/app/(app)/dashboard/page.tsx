@@ -4,7 +4,6 @@ import { confirmRecurring, skipRecurring } from '@/app/actions/data';
 import { ActionForm } from '@/components/ActionForm';
 import { Breakdown, IncomeExpense, type Month } from '@/components/Charts';
 import { ChartsSkeleton } from '@/components/Skeletons';
-import { TransactionForm } from '@/components/TransactionForm';
 import { TxList } from '@/components/TxList';
 import { requireUser } from '@/lib/auth';
 import { formatDisplayDate, formatFullDate, monthEnd, monthStart, todayISO } from '@/lib/dates';
@@ -171,18 +170,15 @@ export default async function Dashboard() {
         </div>
       </section>
 
-      <section className="grid items-start gap-3 lg:grid-cols-[1.05fr_1.5fr]">
-        <div className="card">
-          <h2 className="mb-3">{d.dashboard.addTransaction}</h2>
-          <TransactionForm accounts={lists.accounts} categories={lists.categories} today={today} currency={cur} locale={locale} calendar={calendar} defaultDailyRate={profile.default_daily_rate} />
-        </div>
-        <div className="card">
-          <div className="flex items-center justify-between">
-            <h2>{d.dashboard.recentActivity}</h2>
-            <Link href="/transactions" className="text-sm font-bold text-birr">{d.dashboard.seeAll}</Link>
+      <section className="card">
+        <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+          <h2>{d.dashboard.recentActivity}</h2>
+          <div className="flex items-center gap-2">
+            <Link href="/quick-add" className="btn px-3! py-1.5! text-xs!">+ {d.common.quickAdd}</Link>
+            <Link href="/transactions" className="btn-soft px-3! py-1.5! text-xs!">{d.dashboard.seeAll}</Link>
           </div>
-          <TxList items={recent.data as Tx[]} {...lists} currency={cur} locale={locale} calendar={calendar} />
         </div>
+        <TxList items={recent.data as Tx[]} {...lists} currency={cur} locale={locale} calendar={calendar} />
       </section>
 
       <Suspense fallback={<ChartsSkeleton />}>
