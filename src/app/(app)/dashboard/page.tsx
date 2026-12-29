@@ -6,36 +6,82 @@ import { Breakdown, IncomeExpense, type Month } from '@/components/Charts';
 import { ChartsSkeleton } from '@/components/Skeletons';
 import { TxList } from '@/components/TxList';
 import { requireUser } from '@/lib/auth';
-import { formatDisplayDate, formatFullDate, monthEnd, monthStart, todayISO } from '@/lib/dates';
-import { ethPeriodBounds, type CalendarMode } from '@/lib/ethiopian';
+import { formatDisplayDate, formatFullDate, isDate, monthEnd, monthStart, todayISO } from '@/lib/dates';
+import { ethPeriodBounds, ethiopianToGregorian, formatEthMonthLabel, isoToJdn, jdnToIso, type CalendarMode } from '@/lib/ethiopian';
 import { fmt, getDict, type Locale } from '@/lib/i18n';
 import { formatMoney } from '@/lib/money';
 import { filteredTransactions, loadLists, type RecurringRule, type Tx } from '@/lib/transactions';
 
 export const metadata = { title: 'Dashboard' };
 
+function getMonthContext(anchorIso: string, today: string, calendar: CalendarMode, locale: Locale) {
+  if (calendar === 'ethiopian') {
+    const cur = ethPeriodBounds(anchorIso);
+    const prev = ethPeriodBounds(jdnToIso(isoToJdn(cur.start) - 1));
+    const todayEth = ethPeriodBounds(today);
+    const nextStart = cur.month === 12
+      ? ethiopianToGregorian(cur.year + 1, 1, 1)!
+      : ethiopianToGregorian(cur.year, cur.month + 1, 1)!;
+    const isCurrent = cur.start === todayEth.start;
+    return {
+      start: cur.start,
+      end: cur.end,
+      prevStart: prev.start,
+      prevEnd: prev.end,
+      prevAnchor: prev.start,
+      nextAnchor: nextStart <= todayEth.start ? nextStart : null,
+      isCurrent,
+      label: formatEthMonthLabel(cur.year, cur.month, locale),
+      prevLabel: formatEthMonthLabel(prev.year, prev.month, locale),
+    };
+  }
+
+  const start = monthStart(anchorIso);
+  const end = monthEnd(anchorIso);
+  const prevEnd = jdnToIso(isoToJdn(start) - 1);
+  const prevStart = monthStart(prevEnd);
+  const y = Number(start.slice(0, 4));
+  const m = Number(start.slice(5, 7));
+  const nextStart = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01`;
+  const todayStart = monthStart(today);
+  const fmtMonth = (iso: string) =>
+    new Intl.DateTimeFormat(locale === 'am' ? 'am-ET' : 'en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+      .format(new Date(iso + 'T00:00:00Z'));
+
+  return {
+    start,
+    end,
+    prevStart,
+    prevEnd,
+    prevAnchor: prevStart,
+    nextAnchor: nextStart <= todayStart ? nextStart : null,
+    isCurrent: start === todayStart,
+    label: fmtMonth(start),
+    prevLabel: fmtMonth(prevStart),
+  };
+}
+
 async function DashboardCharts({
-  today,
+  periodStart,
+  periodEnd,
   cur,
   locale,
   calendar,
 }: {
-  today: string;
+  periodStart: string;
+  periodEnd: string;
   cur: string;
   locale: Locale;
   calendar: CalendarMode;
 }) {
   const { supabase } = await requireUser();
   const d = getDict(locale);
-  const period = calendar === 'ethiopian'
-    ? ethPeriodBounds(today)
-    : { start: monthStart(today), end: monthEnd(today) };
 
   const [spending, months] = await Promise.all([
-    supabase.rpc('category_spending', { p_from: period.start, p_to: period.end }),
+    supabase.rpc('category_spending', { p_from: periodStart, p_to: periodEnd }),
     calendar === 'ethiopian'
-      ? supabase.rpc('eth_monthly_report', { p_today: today, p_months: 6 })
-      : supabase.rpc('monthly_report', { p_today: today, p_months: 6 }),
+      ? supabase.rpc('eth_monthly_report', { p_today: periodEnd, p_months: 6 })
+      : supabase.rpc('monthly_report', { p_today: periodEnd, p_months: 6 }),
   ]);
   if (spending.error || months.error) throw new Error('Could not load dashboard charts.');
 
@@ -53,24 +99,34 @@ async function DashboardCharts({
   );
 }
 
-export default async function Dashboard() {
+export default async function Dashboard({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
+  const p = await searchParams;
   const { supabase, profile, locale, calendar } = await requireUser();
   const d = getDict(locale);
   const today = todayISO(), cur = profile.preferred_currency;
+  const anchor = p.month && isDate(p.month) && p.month <= today ? p.month : today;
+  const ctx = getMonthContext(anchor, today, calendar, locale);
 
-  const [lists, totals, recent, dueRes, nwRes] = await Promise.all([
+  const [lists, totals, periodRes, recent, dueRes, nwRes] = await Promise.all([
     loadLists(supabase),
     (calendar === 'ethiopian'
       ? supabase.rpc('eth_dashboard_totals', { p_date: today })
       : supabase.rpc('dashboard_totals', { p_month: monthStart(today) })
     ).single(),
+    supabase.rpc('period_totals', {
+      p_from: ctx.start,
+      p_to: ctx.end,
+      p_prev_from: ctx.prevStart,
+      p_prev_to: ctx.prevEnd,
+    }).single(),
     filteredTransactions(supabase, {}).limit(6),
     supabase.from('recurring_transactions').select('*').eq('active', true).lte('next_due_date', today).order('next_due_date'),
     supabase.rpc('net_worth_summary').single(),
   ]);
-  if (totals.error || recent.error) throw new Error('Could not load the dashboard.');
+  if (totals.error || periodRes.error || recent.error) throw new Error('Could not load the dashboard.');
 
   const t = totals.data as Record<'total_balance' | 'income' | 'expense' | 'month_income' | 'month_expense', number>;
+  const pt = periodRes.data as { income: number; expense: number; prev_income: number; prev_expense: number };
   const nw = (nwRes.data ?? {
     available_balance: t.total_balance,
     owed_to_me: 0,
@@ -78,10 +134,24 @@ export default async function Dashboard() {
     net_worth: t.total_balance,
   }) as { available_balance: number; owed_to_me: number; i_owe: number; net_worth: number };
   const dueItems = (dueRes.data ?? []) as RecurringRule[];
+
+  const curExp = Number(pt.expense);
+  const prevExp = Number(pt.prev_expense);
+  const deltaPct = prevExp > 0 ? Math.round(((curExp - prevExp) / prevExp) * 100) : null;
+  const compareNote = deltaPct !== null
+    ? fmt(d.dashboard.vsPrevMonth, { sign: deltaPct > 0 ? '+' : '', pct: deltaPct, prev: ctx.prevLabel })
+    : fmt(d.dashboard.noPrevData, { prev: ctx.prevLabel });
+
   const stats = [
-    [d.dashboard.received, t.income, d.dashboard.allIncome, 'text-birr'],
-    [d.dashboard.spent, t.expense, d.dashboard.allExpenses, 'text-spend'],
-    [d.dashboard.thisMonthSpent, t.month_expense, fmt(d.dashboard.monthIncomeNote, { amount: formatMoney(t.month_income, cur) }), ''],
+    [d.dashboard.received, t.income, d.dashboard.allIncome, 'text-birr', false],
+    [d.dashboard.spent, t.expense, d.dashboard.allExpenses, 'text-spend', false],
+    [
+      ctx.isCurrent ? d.dashboard.thisMonthSpent : fmt(d.dashboard.spendingForMonth, { month: ctx.label }),
+      pt.expense,
+      `${fmt(d.dashboard.monthIncomeNote, { amount: formatMoney(pt.income, cur) })} · ${compareNote}`,
+      '',
+      true,
+    ],
   ] as const;
   const open = lists.accounts.filter((a) => !a.archived_at);
 
@@ -92,7 +162,26 @@ export default async function Dashboard() {
           <h1>{d.dashboard.title}</h1>
           <p className="hint">{formatFullDate(today, calendar, locale)}</p>
         </div>
-        <Link href="/quick-add" className="btn sm:hidden">+ {d.dashboard.quickAddExpense}</Link>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Link href={`/dashboard?month=${ctx.prevAnchor}`} className="btn-soft px-3! py-1.5! text-xs!">
+            ← {d.dashboard.prevMonth}
+          </Link>
+          <span className="rounded-lg border border-line bg-white px-3 py-1.5 text-xs font-bold text-ink">
+            {ctx.label}
+          </span>
+          {ctx.nextAnchor ? (
+            <Link href={`/dashboard?month=${ctx.nextAnchor}`} className="btn-soft px-3! py-1.5! text-xs!">
+              {d.dashboard.nextMonth} →
+            </Link>
+          ) : (
+            <span aria-disabled="true" className="btn-soft cursor-not-allowed px-3! py-1.5! text-xs! opacity-45">
+              {d.dashboard.nextMonth} →
+            </span>
+          )}
+          {!ctx.isCurrent && (
+            <Link href="/dashboard" className="btn px-3! py-1.5! text-xs!">{d.dashboard.thisMonth}</Link>
+          )}
+        </div>
       </div>
 
       {dueItems.length > 0 && (
@@ -132,11 +221,11 @@ export default async function Dashboard() {
             {fmt(d.dashboard.acrossAccounts, { n: open.length, word: open.length === 1 ? d.dashboard.accountSingular : d.dashboard.accountPlural })}
           </p>
         </div>
-        {stats.map(([label, value, note, color]) => (
+        {stats.map(([label, value, note, color, blurNote]) => (
           <div key={label} className="card last:col-span-2 lg:last:col-span-1">
             <p className="text-xs text-muted">{label}</p>
             <p className={`metric amt ${color}`}>{formatMoney(value, cur)}</p>
-            <p className="hint amt">{note}</p>
+            <p className={`hint ${blurNote ? 'amt' : ''}`}>{note}</p>
           </div>
         ))}
       </section>
@@ -190,7 +279,7 @@ export default async function Dashboard() {
       </section>
 
       <Suspense fallback={<ChartsSkeleton />}>
-        <DashboardCharts today={today} cur={cur} locale={locale} calendar={calendar} />
+        <DashboardCharts periodStart={ctx.start} periodEnd={ctx.end} cur={cur} locale={locale} calendar={calendar} />
       </Suspense>
     </>
   );

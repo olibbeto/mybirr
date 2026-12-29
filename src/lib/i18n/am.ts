@@ -163,6 +163,12 @@ export const am: Dict = {
     manageLoans: 'ብድሮችን አስተዳድር',
     netWorth: 'የተጣራ ሀብት (Net worth)',
     netWorthFormula: 'ያለው {available} + የሚከፈልዎት {owed} − ዕዳ {debt}',
+    prevMonth: 'ቀዳሚ',
+    nextMonth: 'ቀጣይ',
+    thisMonth: 'ይህ ወር',
+    spendingForMonth: 'የ{month} ወጪ',
+    vsPrevMonth: 'ከ{prev} {sign}{pct}%',
+    noPrevData: 'በ{prev} ወጪ አልነበረም',
   },
   tx: {
     title: 'ግብይቶች',

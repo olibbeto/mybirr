@@ -161,6 +161,12 @@ export const en = {
     manageLoans: 'Manage loans',
     netWorth: 'Net worth',
     netWorthFormula: 'Available {available} + Owed {owed} − Debt {debt}',
+    prevMonth: 'Prev',
+    nextMonth: 'Next',
+    thisMonth: 'This month',
+    spendingForMonth: 'Spending ({month})',
+    vsPrevMonth: '{sign}{pct}% vs {prev}',
+    noPrevData: 'No spending in {prev}',
   },
   tx: {
     title: 'Transactions',
