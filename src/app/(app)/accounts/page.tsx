@@ -1,4 +1,4 @@
-import { archiveAccount, saveAccount, setAccountBalance } from '@/app/actions/data';
+import { archiveAccount, deleteAccount, saveAccount, setAccountBalance } from '@/app/actions/data';
 import { AccountFields } from '@/components/AccountFields';
 import { ActionForm } from '@/components/ActionForm';
 import { requireUser } from '@/lib/auth';
@@ -71,6 +71,16 @@ export default async function Accounts() {
                     >
                       <input type="hidden" name="id" value={a.id} />
                       {a.archived_at && <input type="hidden" name="restore" value="1" />}
+                    </ActionForm>
+                    <ActionForm
+                      action={deleteAccount}
+                      submit={d.accounts.deleteAccount}
+                      workingLabel={d.common.working}
+                      className="mt-1 grid gap-1"
+                      buttonClass="btn-soft w-full px-3! py-2! text-xs! text-spend! hover:bg-spend/10!"
+                      confirm={fmt(d.accounts.deleteConfirm, { name: a.account_name })}
+                    >
+                      <input type="hidden" name="id" value={a.id} />
                     </ActionForm>
                   </div>
                 </details>

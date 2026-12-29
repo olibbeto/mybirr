@@ -321,6 +321,8 @@ export const am: Dict = {
     archive: 'አስቀምጥ (Archive)',
     restore: 'መልስ',
     archiveConfirm: '{name} ይቀመጥ? ታሪኩ ይቀራል። ቀሪው ዜሮ መሆን አለበት።',
+    deleteAccount: 'ሂሳብ ሰርዝ',
+    deleteConfirm: '{name} እስከመጨረሻው ይሰረዝ? ይህ የሚሰራው ሂሳቡ ምንም ግብይት፣ ብድር ወይም ተደጋጋሚ ክፍያ ከሌለው ብቻ ነው።',
     newAccount: 'አዲስ ሂሳብ',
     createAccount: 'ሂሳብ ፍጠር',
     accountName: 'የሂሳብ ስም',

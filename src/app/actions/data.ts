@@ -59,6 +59,17 @@ export async function archiveAccount(_: State, fd: FormData): Promise<State> {
   return done(error, restore ? 'Account restored.' : 'Account archived.');
 }
 
+export async function deleteAccount(_: State, fd: FormData): Promise<State> {
+  const { supabase } = await requireUser();
+  const id = text(fd, 'id');
+  if (!id) return { error: 'Account not found.' };
+  const { error } = await supabase.from('accounts').delete().eq('id', id).select('id').single();
+  if (error?.code === '23503') {
+    return { error: 'This account has transactions, loans, or recurring items linked to it. Delete those first or archive it instead.' };
+  }
+  return done(error, 'Account deleted.');
+}
+
 export async function saveTransaction(_: State, fd: FormData): Promise<State> {
   const { supabase } = await requireUser();
   const type = text(fd, 'transaction_type');

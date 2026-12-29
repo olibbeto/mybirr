@@ -319,6 +319,8 @@ export const en = {
     archive: 'Archive',
     restore: 'Restore',
     archiveConfirm: 'Archive {name}? Its history is kept. The balance must be zero.',
+    deleteAccount: 'Delete account',
+    deleteConfirm: 'Delete {name} permanently? This only works if the account has no transactions, loans, or recurring items.',
     newAccount: 'New account',
     createAccount: 'Create account',
     accountName: 'Account name',
