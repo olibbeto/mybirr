@@ -222,7 +222,7 @@ export default async function Budgets() {
         </div>
       </section>
 
-      {/* Smart Budget Planner */}
+      {/* Smart Budget Planner (Active Plan + Change Plan toggle) */}
       <SmartBudgetPlanner
         initialPlan={plan}
         recommendedMethod={rec.method}
@@ -235,28 +235,6 @@ export default async function Budgets() {
         today={today}
         defaultDailyRate={profile.default_daily_rate}
       />
-
-      {/* Money Insights & Spending Breakdown */}
-      <div className="grid items-start gap-3 lg:grid-cols-[1.3fr_1fr]">
-        <section className="card space-y-3">
-          <div>
-            <h2>{d.budgets.insightsTitle}</h2>
-            <p className="hint">{d.budgets.insightsSubtitle}</p>
-          </div>
-          <ul className="space-y-2">
-            {insights.map((item) => (
-              <li key={item.id} className={`rounded-xl border px-3.5 py-2.5 text-sm font-medium ${toneBadge[item.tone]}`}>
-                {formatInsightText(item)}
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <section className="card">
-          <h2>{d.reports.spendingByCategory}</h2>
-          <Breakdown rows={topSpending.slice(0, 6)} currency={cur} locale={locale} />
-        </section>
-      </div>
 
       {/* Category Budgets & Custom Limits */}
       <section className="space-y-3">
@@ -327,6 +305,28 @@ export default async function Budgets() {
         </div>
         {!progress.length && <p className="empty">{d.budgets.empty}</p>}
       </section>
+
+      {/* Money Insights & Spending Breakdown */}
+      <div className="grid items-start gap-3 lg:grid-cols-[1.3fr_1fr]">
+        <section className="card space-y-3">
+          <div>
+            <h2>{d.budgets.insightsTitle}</h2>
+            <p className="hint">{d.budgets.insightsSubtitle}</p>
+          </div>
+          <ul className="space-y-2">
+            {insights.map((item) => (
+              <li key={item.id} className={`rounded-xl border px-3.5 py-2.5 text-sm font-medium ${toneBadge[item.tone]}`}>
+                {formatInsightText(item)}
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="card">
+          <h2>{d.reports.spendingByCategory}</h2>
+          <Breakdown rows={topSpending.slice(0, 6)} currency={cur} locale={locale} />
+        </section>
+      </div>
 
       {/* Financial Education Guides */}
       <section className="card space-y-3">

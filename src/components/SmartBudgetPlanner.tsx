@@ -57,6 +57,7 @@ export function SmartBudgetPlanner({
   const [saveState, saveDispatch, saving] = useActionState<State, FormData>(saveBudgetPlan, {});
   const [applyState, applyDispatch, applying] = useActionState<State, FormData>(applySmartBudget, {});
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [showMethods, setShowMethods] = useState(false);
 
   const selectMethod = (id: BudgetMethodId) => {
     setMethod(id);
@@ -119,29 +120,40 @@ export function SmartBudgetPlanner({
   };
 
   return (
-    <section className="card space-y-5">
+    <section className="card space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2>{d.budgets.plannerTitle}</h2>
-          <p className="hint">{d.budgets.plannerSubtitle}</p>
+          <p className="text-xs font-bold uppercase tracking-wide text-birr">{d.budgets.activePlanLabel}</p>
+          <h2>{d.budgets.methods[method].name}</h2>
+          <p className="hint">{d.budgets.methods[method].summary}</p>
         </div>
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label={d.budgets.periodTitle}>
-          {(['daily', 'weekly', 'monthly', 'custom'] as const).map((p) => (
-            <button
-              key={p}
-              type="button"
-              aria-pressed={periodType === p}
-              onClick={() => {
-                setPeriodType(p);
-                if (p === 'daily') setEstDays('1');
-                else if (p === 'weekly') setEstDays('3');
-                else if (p === 'monthly') setEstDays('12');
-              }}
-              className={`px-3! py-1.5! text-xs! ${periodType === p ? 'btn' : 'btn-soft'}`}
-            >
-              {p === 'daily' ? d.budgets.periodDaily : p === 'weekly' ? d.budgets.periodWeekly : p === 'monthly' ? d.budgets.periodMonthly : d.budgets.periodCustom}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label={d.budgets.periodTitle}>
+            {(['daily', 'weekly', 'monthly', 'custom'] as const).map((p) => (
+              <button
+                key={p}
+                type="button"
+                aria-pressed={periodType === p}
+                onClick={() => {
+                  setPeriodType(p);
+                  if (p === 'daily') setEstDays('1');
+                  else if (p === 'weekly') setEstDays('3');
+                  else if (p === 'monthly') setEstDays('12');
+                }}
+                className={`px-3! py-1.5! text-xs! ${periodType === p ? 'btn' : 'btn-soft'}`}
+              >
+                {p === 'daily' ? d.budgets.periodDaily : p === 'weekly' ? d.budgets.periodWeekly : p === 'monthly' ? d.budgets.periodMonthly : d.budgets.periodCustom}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            aria-expanded={showMethods}
+            onClick={() => setShowMethods((v) => !v)}
+            className="btn-soft px-3! py-1.5! text-xs!"
+          >
+            {showMethods ? d.budgets.hidePlans : d.budgets.changePlan}
+          </button>
         </div>
       </div>
 
@@ -164,117 +176,121 @@ export function SmartBudgetPlanner({
         )}
       </div>
 
-      <details className="rounded-xl border border-line bg-page/50 px-3.5 py-2.5">
-        <summary className="cursor-pointer text-xs font-bold text-birr">{d.budgets.dailyEstimatorToggle}</summary>
-        <div className="mt-2.5 grid items-end gap-2.5 sm:grid-cols-[1fr_1fr_auto]">
-          <label>
-            {fmt(d.budgets.dailyRateShort, { cur: currency })}
-            <input inputMode="decimal" value={estRate} onChange={(e) => setEstRate(e.target.value)} placeholder="500" />
-          </label>
-          <label>
-            {d.budgets.dailyWorkdaysShort}
-            <input type="number" min={0} max={31} value={estDays} onChange={(e) => setEstDays(e.target.value)} />
-          </label>
-          <button
-            type="button"
-            className="btn-soft text-xs!"
-            onClick={() => {
-              const r = Math.max(0, Number(estRate.replace(/[,\s]/g, '')) || 0);
-              const days = Math.max(0, Number(estDays) || 0);
-              setExpectedIncome(String(Math.round(r * days * 100) / 100));
-            }}
-          >
-            {fmt(d.budgets.applyDailyEstimate, {
-              total: formatMoney(
-                Math.round((Math.max(0, Number(estRate.replace(/[,\s]/g, '')) || 0)) * (Math.max(0, Number(estDays) || 0)) * 100) / 100,
-                currency,
-              ),
-            })}
-          </button>
-        </div>
-      </details>
-
-      {/* Recommended banner */}
-      <div className="rounded-xl border border-birr/30 bg-[#f2fbf7] p-3 text-sm">
-        <p className="font-bold text-deep">
-          {d.budgets.recommendedBadge}: {d.budgets.methods[recommendedMethod].name}
-        </p>
-        <p className="hint mt-0.5 text-deep/80!">{d.budgets.reasons[recommendedReason]}</p>
-      </div>
-
-      {/* Method selector cards */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {BUDGET_METHODS.map((m) => {
-          const copy = d.budgets.methods[m.id];
-          const selected = method === m.id;
-          const isRec = recommendedMethod === m.id;
-          return (
-            <div
-              key={m.id}
-              className={`flex flex-col justify-between rounded-xl border p-3.5 transition ${
-                selected ? 'border-birr bg-[#f6fcfa] ring-2 ring-birr/20' : 'border-line bg-white'
-              }`}
-            >
-              <div className="space-y-1.5">
-                <div className="flex flex-wrap items-center justify-between gap-1">
-                  <h3 className="text-sm font-extrabold text-ink">{copy.name}</h3>
-                  {isRec && (
-                    <span className="rounded-full bg-birr/15 px-2 py-0.5 text-[10px] font-bold text-birr">
-                      {d.budgets.recommendedBadge}
-                    </span>
-                  )}
-                </div>
-                <p className="text-xs font-semibold text-birr">{copy.summary}</p>
-                <p className="hint"><b>{d.budgets.bestFor}:</b> {copy.bestFor}</p>
-                <p className="hint"><b>{d.budgets.advantages}:</b> {copy.pros}</p>
-                <p className="hint"><b>{d.budgets.limitations}:</b> {copy.cons}</p>
-                <p className="text-[10px] text-muted">{d.budgets.sourceLabel}: {m.sourceRef}</p>
-              </div>
+      {showMethods && (
+        <div className="space-y-4 rounded-xl border border-line bg-page/40 p-3.5">
+          <details className="rounded-xl border border-line bg-white px-3.5 py-2.5">
+            <summary className="cursor-pointer text-xs font-bold text-birr">{d.budgets.dailyEstimatorToggle}</summary>
+            <div className="mt-2.5 grid items-end gap-2.5 sm:grid-cols-[1fr_1fr_auto]">
+              <label>
+                {fmt(d.budgets.dailyRateShort, { cur: currency })}
+                <input inputMode="decimal" value={estRate} onChange={(e) => setEstRate(e.target.value)} placeholder="500" />
+              </label>
+              <label>
+                {d.budgets.dailyWorkdaysShort}
+                <input type="number" min={0} max={31} value={estDays} onChange={(e) => setEstDays(e.target.value)} />
+              </label>
               <button
                 type="button"
-                onClick={() => selectMethod(m.id)}
-                className={`mt-3 w-full py-1.5! text-xs! ${selected ? 'btn' : 'btn-soft'}`}
+                className="btn-soft text-xs!"
+                onClick={() => {
+                  const r = Math.max(0, Number(estRate.replace(/[,\s]/g, '')) || 0);
+                  const days = Math.max(0, Number(estDays) || 0);
+                  setExpectedIncome(String(Math.round(r * days * 100) / 100));
+                }}
               >
-                {selected ? d.budgets.activeBadge : d.budgets.useThisPlan}
+                {fmt(d.budgets.applyDailyEstimate, {
+                  total: formatMoney(
+                    Math.round((Math.max(0, Number(estRate.replace(/[,\s]/g, '')) || 0)) * (Math.max(0, Number(estDays) || 0)) * 100) / 100,
+                    currency,
+                  ),
+                })}
               </button>
             </div>
-          );
-        })}
-      </div>
+          </details>
 
-      {/* Custom / editable percentage split */}
-      <div className="rounded-xl border border-line bg-page/50 p-3.5 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-bold">{d.budgets.customPctTitle}</h3>
-          <span className={`text-xs font-bold tabular-nums ${pctInvalid ? 'text-spend' : 'text-muted'}`}>
-            {pctTotal}% / 100%
-          </span>
+          {/* Recommended banner */}
+          <div className="rounded-xl border border-birr/30 bg-[#f2fbf7] p-3 text-sm">
+            <p className="font-bold text-deep">
+              {d.budgets.recommendedBadge}: {d.budgets.methods[recommendedMethod].name}
+            </p>
+            <p className="hint mt-0.5 text-deep/80!">{d.budgets.reasons[recommendedReason]}</p>
+          </div>
+
+          {/* Method selector cards */}
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {BUDGET_METHODS.map((m) => {
+              const copy = d.budgets.methods[m.id];
+              const selected = method === m.id;
+              const isRec = recommendedMethod === m.id;
+              return (
+                <div
+                  key={m.id}
+                  className={`flex flex-col justify-between rounded-xl border p-3.5 transition ${
+                    selected ? 'border-birr bg-[#f6fcfa] ring-2 ring-birr/20' : 'border-line bg-white'
+                  }`}
+                >
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-1">
+                      <h3 className="text-sm font-extrabold text-ink">{copy.name}</h3>
+                      {isRec && (
+                        <span className="rounded-full bg-birr/15 px-2 py-0.5 text-[10px] font-bold text-birr">
+                          {d.budgets.recommendedBadge}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs font-semibold text-birr">{copy.summary}</p>
+                    <p className="hint"><b>{d.budgets.bestFor}:</b> {copy.bestFor}</p>
+                    <p className="hint"><b>{d.budgets.advantages}:</b> {copy.pros}</p>
+                    <p className="hint"><b>{d.budgets.limitations}:</b> {copy.cons}</p>
+                    {m.sourceRef && <p className="text-[10px] text-muted">{d.budgets.sourceLabel}: {m.sourceRef}</p>}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => selectMethod(m.id)}
+                    className={`mt-3 w-full py-1.5! text-xs! ${selected ? 'btn' : 'btn-soft'}`}
+                  >
+                    {selected ? d.budgets.activeBadge : d.budgets.useThisPlan}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Custom / editable percentage split */}
+          <div className="rounded-xl border border-line bg-white p-3.5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-bold">{d.budgets.customPctTitle}</h3>
+              <span className={`text-xs font-bold tabular-nums ${pctInvalid ? 'text-spend' : 'text-muted'}`}>
+                {pctTotal}% / 100%
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {[
+                [d.budgets.bucketNeeds, needsPct, setNeedsPct],
+                [d.budgets.bucketWants, wantsPct, setWantsPct],
+                [d.budgets.bucketSavings, savingsPct, setSavingsPct],
+                [d.budgets.bucketDebt, debtPct, setDebtPct],
+              ].map(([label, val, setter]) => (
+                <label key={label as string}>
+                  {label as string} (%)
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    step={1}
+                    value={val as number}
+                    onChange={(e) => {
+                      setMethod('custom');
+                      (setter as (v: number) => void)(Math.max(0, Math.min(100, Number(e.target.value) || 0)));
+                    }}
+                  />
+                </label>
+              ))}
+            </div>
+            {pctInvalid && <p className="text-xs font-semibold text-spend">{d.budgets.pctTotalError}</p>}
+          </div>
         </div>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {[
-            [d.budgets.bucketNeeds, needsPct, setNeedsPct],
-            [d.budgets.bucketWants, wantsPct, setWantsPct],
-            [d.budgets.bucketSavings, savingsPct, setSavingsPct],
-            [d.budgets.bucketDebt, debtPct, setDebtPct],
-          ].map(([label, val, setter]) => (
-            <label key={label as string}>
-              {label as string} (%)
-              <input
-                type="number"
-                min={0}
-                max={100}
-                step={1}
-                value={val as number}
-                onChange={(e) => {
-                  setMethod('custom');
-                  (setter as (v: number) => void)(Math.max(0, Math.min(100, Number(e.target.value) || 0)));
-                }}
-              />
-            </label>
-          ))}
-        </div>
-        {pctInvalid && <p className="text-xs font-semibold text-spend">{d.budgets.pctTotalError}</p>}
-      </div>
+      )}
 
       {/* Automatic Allocation Visual Bar & Breakdown */}
       <div className="space-y-3 rounded-xl border border-line p-4">
