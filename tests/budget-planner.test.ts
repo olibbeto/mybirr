@@ -38,8 +38,10 @@ describe('budget-planner', () => {
     expect(alloc.needsAmount).toBe(10000);
     expect(alloc.wantsAmount).toBe(6000);
     expect(alloc.savingsAmount).toBe(4000);
+    expect(alloc.unallocatedIncome).toBe(0);
     expect(alloc.disposableAfterObligations).toBe(15000);
     expect(alloc.remainingBudget).toBe(2000);
+    expect(generateMoneyInsights(baseSnap, alloc).some((i) => i.key === 'unallocated')).toBe(false);
   });
 
   it('handles zero income without NaN and recommends zero_based', () => {

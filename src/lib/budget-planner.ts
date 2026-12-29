@@ -105,7 +105,7 @@ export function calculatePlanAllocations(
   const savingsAmount = round2((effectiveIncome * plan.savings_pct) / 100);
   const debtAmount = round2((effectiveIncome * plan.debt_pct) / 100);
 
-  const unallocatedIncome = round2(Math.max(0, effectiveIncome - snap.allocatedTotal - savingsAmount - debtAmount));
+  const unallocatedIncome = round2(Math.max(0, effectiveIncome - (needsAmount + wantsAmount + savingsAmount + debtAmount)));
   const actualSavingsEstimate = round2(Math.max(0, effectiveIncome - snap.periodExpense));
   const budgetBase = snap.allocatedTotal > 0 ? snap.allocatedTotal : round2(needsAmount + wantsAmount);
   const remainingBudget = round2(budgetBase - snap.periodExpense);
@@ -235,7 +235,7 @@ export function generateMoneyInsights(
     }
   }
 
-  if (alloc.effectiveIncome > 0 && alloc.unallocatedIncome > alloc.effectiveIncome * 0.1) {
+  if (alloc.effectiveIncome > 0 && alloc.unallocatedIncome > 0.01) {
     items.push({
       id: 'unalloc',
       tone: 'info',

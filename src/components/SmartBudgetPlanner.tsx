@@ -235,7 +235,7 @@ export function SmartBudgetPlanner({
                 onClick={() => selectMethod(m.id)}
                 className={`mt-3 w-full py-1.5! text-xs! ${selected ? 'btn' : 'btn-soft'}`}
               >
-                {selected ? d.budgets.activeBadge : d.common.choose}
+                {selected ? d.budgets.activeBadge : d.budgets.useThisPlan}
               </button>
             </div>
           );
