@@ -27,23 +27,80 @@ export function RecurringForm({
   const [type, setType] = useState<Tx['transaction_type']>('expense');
   const [freq, setFreq] = useState<'weekly' | 'monthly' | 'ethiopian_monthly'>(calendar === 'ethiopian' ? 'ethiopian_monthly' : 'monthly');
   const [startDate, setStartDate] = useState(today);
+  const [description, setDescription] = useState('');
+  const [categoryId, setCategoryId] = useState('');
+
   if (!open.length) return <p className="empty">{d.tx.createAccountFirst}</p>;
   const options = open.map((a) => <option key={a.id} value={a.id}>{a.account_name}</option>);
+
+  const incomePresets: Array<{ label: string; match: string[]; sampleDesc: string }> = [
+    { label: d.tx.presetSalary, match: ['salary'], sampleDesc: d.tx.presetSalary },
+    { label: d.tx.presetBusiness, match: ['business'], sampleDesc: d.tx.presetBusiness },
+    { label: d.tx.dailyDescDefault, match: ['daily work'], sampleDesc: d.tx.dailyDescDefault },
+    { label: d.tx.presetFamily, match: ['family / parents', 'family', 'gift'], sampleDesc: d.tx.presetFamily },
+    { label: d.tx.presetSold, match: ['sold item', 'business'], sampleDesc: d.tx.presetSold },
+    { label: d.tx.presetGift, match: ['gift'], sampleDesc: d.tx.presetGift },
+  ];
+
+  const applyPreset = (preset: typeof incomePresets[number]) => {
+    const incomeCats = categories.filter((c) => c.category_type === 'income');
+    const found = preset.match.map((m) => incomeCats.find((c) => c.name.toLowerCase() === m)).find(Boolean);
+    if (found) setCategoryId(found.id);
+    if (!description.trim()) setDescription(preset.sampleDesc);
+  };
 
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-3 gap-2" role="group" aria-label={d.common.type}>
         {(['expense', 'income', 'transfer'] as const).map((t) => (
-          <button key={t} type="button" aria-pressed={type === t} onClick={() => setType(t)} className={type === t ? 'btn' : 'btn-soft'}>
+          <button
+            key={t}
+            type="button"
+            aria-pressed={type === t}
+            onClick={() => { setType(t); setCategoryId(''); }}
+            className={type === t ? 'btn' : 'btn-soft'}
+          >
             {d.types[t]}
           </button>
         ))}
       </div>
-      <ActionForm action={saveRecurring} submit={d.recurring.createRule} workingLabel={d.common.working} reset onSuccess={() => setStartDate(today)}>
+
+      {type === 'income' && (
+        <div className="space-y-1.5">
+          <span className="block text-xs font-bold text-[#596579]">{d.tx.quickSources}</span>
+          <div className="flex flex-wrap gap-1.5">
+            {incomePresets.map((p) => (
+              <button
+                key={p.label}
+                type="button"
+                onClick={() => applyPreset(p)}
+                className="cursor-pointer rounded-full border border-[#dce2eb] bg-page px-3 py-1 text-xs font-semibold text-ink hover:border-birr hover:text-birr"
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <ActionForm
+        action={saveRecurring}
+        submit={d.recurring.createRule}
+        workingLabel={d.common.working}
+        reset
+        onSuccess={() => { setStartDate(today); setDescription(''); setCategoryId(''); }}
+      >
         <input type="hidden" name="transaction_type" value={type} />
         <label className="col-span-full">
           {d.common.description}
-          <input name="description" required maxLength={70} placeholder={type === 'income' ? d.tx.descPlaceholderIncome : d.tx.descPlaceholderExpense} />
+          <input
+            name="description"
+            required
+            maxLength={70}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder={type === 'income' ? d.tx.descPlaceholderIncome : d.tx.descPlaceholderExpense}
+          />
         </label>
         <label>
           {d.common.amount} ({currency})
@@ -87,7 +144,12 @@ export function RecurringForm({
         {type !== 'transfer' && (
           <label>
             {d.common.category}
-            <select name="category_id" required={type === 'expense'}>
+            <select
+              name="category_id"
+              required={type === 'expense'}
+              value={categoryId}
+              onChange={(e) => setCategoryId(e.target.value)}
+            >
               <option value="">{type === 'expense' ? d.common.choose : d.common.none}</option>
               {categories.filter((c) => c.category_type === type).map((c) => (
                 <option key={c.id} value={c.id}>{c.name}</option>

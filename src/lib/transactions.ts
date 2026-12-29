@@ -16,7 +16,12 @@ export type Account = {
   id: string; account_name: string; account_type: string; opening_balance: number;
   balance: number; currency: string; allow_overdraft: boolean; archived_at: string | null;
 };
-export type Category = { id: string; name: string; category_type: 'income' | 'expense' };
+export type Category = {
+  id: string;
+  name: string;
+  category_type: 'income' | 'expense';
+  budget_bucket?: 'needs' | 'wants' | 'savings' | 'debt';
+};
 export type RecurringRule = {
   id: string;
   account_id: string;
@@ -82,7 +87,7 @@ export function filteredTransactions(db: SupabaseClient, f: Filters) {
 export async function loadLists(db: SupabaseClient) {
   const [a, c] = await Promise.all([
     db.from('account_balances').select('*').order('created_at'),
-    db.from('categories').select('id,name,category_type').order('name'),
+    db.from('categories').select('id,name,category_type,budget_bucket').order('name'),
   ]);
   if (a.error || c.error) throw new Error('Could not load your accounts and categories.');
   return { accounts: a.data as Account[], categories: c.data as Category[] };

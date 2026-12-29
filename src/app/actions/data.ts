@@ -242,6 +242,73 @@ export async function saveBudget(_: State, fd: FormData): Promise<State> {
   return done(error, 'Budget saved.');
 }
 
+export async function saveBudgetPlan(_: State, fd: FormData): Promise<State> {
+  const { supabase, userId } = await requireUser();
+  const method = text(fd, 'method') || '50_30_20';
+  const periodType = text(fd, 'period_type') || 'monthly';
+  const customStart = text(fd, 'custom_start') || null;
+  const customEnd = text(fd, 'custom_end') || null;
+  const expected = parseAmount(fd.get('expected_income') || '0', { allowZero: true });
+  const needs = Number(fd.get('needs_pct') ?? 50);
+  const wants = Number(fd.get('wants_pct') ?? 30);
+  const savings = Number(fd.get('savings_pct') ?? 20);
+  const debt = Number(fd.get('debt_pct') ?? 0);
+
+  const validMethods = ['50_30_20', '70_20_10', '80_20', '60_30_10', 'pay_yourself_first', 'zero_based', 'envelope', 'custom'];
+  if (!validMethods.includes(method)) return { error: 'Choose a valid budgeting method.' };
+  if (!['monthly', 'weekly', 'custom'].includes(periodType)) return { error: 'Choose a valid budget period.' };
+  if (expected === null) return { error: 'Enter expected income as zero or a positive number.' };
+  if ([needs, wants, savings, debt].some((n) => !Number.isFinite(n) || n < 0 || n > 100) || needs + wants + savings + debt > 100.01) {
+    return { error: 'Percentages must be between 0 and 100 and total at most 100%.' };
+  }
+  if (periodType === 'custom' && (!customStart || !customEnd || !isDate(customStart) || !isDate(customEnd) || customEnd < customStart)) {
+    return { error: 'Choose a valid custom start and end date.' };
+  }
+
+  const { error } = await supabase.from('budget_plans').upsert({
+    user_id: userId,
+    method,
+    period_type: periodType,
+    custom_start: periodType === 'custom' ? customStart : null,
+    custom_end: periodType === 'custom' ? customEnd : null,
+    expected_income: expected,
+    needs_pct: needs,
+    wants_pct: wants,
+    savings_pct: savings,
+    debt_pct: debt,
+    updated_at: new Date().toISOString(),
+  }, { onConflict: 'user_id' });
+
+  return done(error, 'Budget plan saved.');
+}
+
+export async function applySmartBudget(_: State, fd: FormData): Promise<State> {
+  const { supabase } = await requireUser();
+  const planState = await saveBudgetPlan({}, fd);
+  if (planState.error) return planState;
+
+  const rawItems = text(fd, 'allocations_json');
+  if (!rawItems) return { ok: 'Budget plan saved.' };
+  let items: Array<{ category_id: string; amount: number }> = [];
+  try {
+    items = JSON.parse(rawItems);
+  } catch {
+    return { error: 'Invalid allocation payload.' };
+  }
+  if (!items.length) return { ok: 'Budget plan saved. Add income or expected income to auto-fill category limits.' };
+  const { error } = await supabase.rpc('apply_budget_allocations', { p_items: items, p_start: monthStart(todayISO()) });
+  return done(error, 'Method applied to your category budgets.');
+}
+
+export async function updateCategoryBucket(_: State, fd: FormData): Promise<State> {
+  const { supabase } = await requireUser();
+  const id = text(fd, 'category_id');
+  const bucket = text(fd, 'budget_bucket');
+  if (!id || !['needs', 'wants', 'savings', 'debt'].includes(bucket)) return { error: 'Invalid category group.' };
+  const { error } = await supabase.from('categories').update({ budget_bucket: bucket }).eq('id', id).select('id').single();
+  return done(error, 'Category group updated.');
+}
+
 export async function deleteBudget(_: State, fd: FormData): Promise<State> {
   const { supabase } = await requireUser();
   const { error } = await supabase.from('budgets').delete().eq('category_id', text(fd, 'category_id'));
