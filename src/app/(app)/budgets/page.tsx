@@ -195,8 +195,8 @@ export default async function Budgets() {
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div className="card">
           <p className="text-xs text-muted">{d.budgets.kpiIncome}</p>
-          <p className="metric text-birr">{formatMoney(alloc.effectiveIncome, cur)}</p>
-          <p className="hint">
+          <p className="metric amt text-birr">{formatMoney(alloc.effectiveIncome, cur)}</p>
+          <p className="hint amt">
             {fmt(d.budgets.kpiIncomeNote, {
               recorded: formatMoney(snapshot.periodIncome, cur),
               expected: formatMoney(plan.expected_income, cur),
@@ -205,17 +205,17 @@ export default async function Budgets() {
         </div>
         <div className="card">
           <p className="text-xs text-muted">{d.budgets.kpiExpenses}</p>
-          <p className="metric text-spend">{formatMoney(snapshot.periodExpense, cur)}</p>
-          <p className="hint">{fmt(d.budgets.kpiObligations, { amount: formatMoney(alloc.committedObligations, cur) })}</p>
+          <p className="metric amt text-spend">{formatMoney(snapshot.periodExpense, cur)}</p>
+          <p className="hint amt">{fmt(d.budgets.kpiObligations, { amount: formatMoney(alloc.committedObligations, cur) })}</p>
         </div>
         <div className="card">
           <p className="text-xs text-muted">{d.budgets.kpiSuggestedSavings}</p>
-          <p className="metric text-deep">{formatMoney(alloc.savingsAmount, cur)}</p>
-          <p className="hint">{d.budgets.kpiActualSavings}: {formatMoney(alloc.actualSavingsEstimate, cur)}</p>
+          <p className="metric amt text-deep">{formatMoney(alloc.savingsAmount, cur)}</p>
+          <p className="hint amt">{d.budgets.kpiActualSavings}: {formatMoney(alloc.actualSavingsEstimate, cur)}</p>
         </div>
         <div className="card">
           <p className="text-xs text-muted">{d.budgets.kpiRemainingBudget}</p>
-          <p className={`metric ${alloc.remainingBudget < 0 ? 'text-spend' : ''}`}>
+          <p className={`metric amt ${alloc.remainingBudget < 0 ? 'text-spend' : ''}`}>
             {formatMoney(alloc.remainingBudget, cur)}
           </p>
           <p className="hint">{fmt(d.budgets.kpiUtilization, { pct: alloc.utilizationPct })}</p>
@@ -282,7 +282,7 @@ export default async function Budgets() {
                     </select>
                   </ActionForm>
                 </div>
-                <p className="tabular-nums">{fmt(d.budgets.of, { spent: formatMoney(spent, cur), limit: formatMoney(limit, cur) })}</p>
+                <p className="amt tabular-nums">{fmt(d.budgets.of, { spent: formatMoney(spent, cur), limit: formatMoney(limit, cur) })}</p>
                 <div className="bar"><div className={`h-full ${over ? 'bg-spend' : 'bg-birr'}`} style={{ width: `${Math.min(100, pct)}%` }} /></div>
                 <div className="flex items-center justify-between gap-2">
                   <p className={`text-xs font-bold ${over ? 'text-spend' : 'text-muted'}`}>

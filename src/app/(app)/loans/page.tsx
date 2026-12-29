@@ -38,12 +38,12 @@ export default async function LoansPage() {
       <section className="grid grid-cols-2 gap-3 max-w-2xl">
         <div className="card">
           <p className="text-xs text-muted">{d.loans.owedToYou}</p>
-          <p className="metric text-birr">{formatMoney(sum.total_lent, cur)}</p>
+          <p className="metric amt text-birr">{formatMoney(sum.total_lent, cur)}</p>
           <p className="hint">{fmt(d.loans.openCount, { n: sum.open_lent_count })}</p>
         </div>
         <div className="card">
           <p className="text-xs text-muted">{d.loans.youOwe}</p>
-          <p className="metric text-spend">{formatMoney(sum.total_borrowed, cur)}</p>
+          <p className="metric amt text-spend">{formatMoney(sum.total_borrowed, cur)}</p>
           <p className="hint">{fmt(d.loans.openCount, { n: sum.open_borrowed_count })}</p>
         </div>
       </section>
@@ -80,7 +80,7 @@ export default async function LoansPage() {
                       {loan.notes && <p className="hint mt-0.5">{loan.notes}</p>}
                     </div>
                     <div className="text-right tabular-nums">
-                      <p className="font-extrabold">{formatMoney(loan.remaining, cur)}</p>
+                      <p className="amt font-extrabold">{formatMoney(loan.remaining, cur)}</p>
                       <p className={`text-xs font-bold ${overdue ? 'text-spend' : loan.status === 'paid' ? 'text-birr' : 'text-muted'}`}>
                         {overdue ? d.loans.overdue : d.loans[loan.status]}
                       </p>
@@ -89,8 +89,8 @@ export default async function LoansPage() {
 
                   <div className="space-y-1">
                     <div className="flex justify-between text-xs text-muted tabular-nums">
-                      <span>{d.loans.repaid}: {formatMoney(loan.repaid, cur)}</span>
-                      <span>{d.loans.principal}: {formatMoney(loan.principal, cur)}</span>
+                      <span className="amt">{d.loans.repaid}: {formatMoney(loan.repaid, cur)}</span>
+                      <span className="amt">{d.loans.principal}: {formatMoney(loan.principal, cur)}</span>
                     </div>
                     <div className="bar"><div className="h-full bg-birr" style={{ width: `${pct}%` }} /></div>
                   </div>
@@ -120,7 +120,7 @@ export default async function LoansPage() {
                         {items.map((r) => (
                           <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
                             <span>
-                              <b>{formatMoney(r.amount, cur)}</b> · {formatDisplayDate(r.repayment_date, calendar, locale)}
+                              <b className="amt">{formatMoney(r.amount, cur)}</b> · {formatDisplayDate(r.repayment_date, calendar, locale)}
                               {r.account_id && ` · ${accountName(r.account_id)}`}
                               {r.note && <span className="hint"> — {r.note}</span>}
                             </span>

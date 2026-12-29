@@ -71,6 +71,8 @@ export const am: Dict = {
     ethMonth: 'ወር',
     ethDay: 'ቀን',
     futureDateError: 'ቀኑ ወደፊት መሆን አይችልም።',
+    hideBalances: 'መጠኖችን ደብቅ',
+    showBalances: 'መጠኖችን አሳይ',
   },
   auth: {
     loginTitle: 'ግባ',

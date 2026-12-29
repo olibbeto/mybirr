@@ -69,6 +69,8 @@ export const en = {
     ethMonth: 'Month',
     ethDay: 'Day',
     futureDateError: 'Date cannot be in the future.',
+    hideBalances: 'Hide balances',
+    showBalances: 'Show balances',
   },
   auth: {
     loginTitle: 'Log in',

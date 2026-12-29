@@ -22,8 +22,13 @@ export const viewport: Viewport = { themeColor: '#101827', viewportFit: 'cover' 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const locale = await getRequestLocale();
   return (
-    <html lang={locale}>
+    <html lang={locale} suppressHydrationWarning>
       <body>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: "try{if(localStorage.getItem('mybirr_hide_balances')==='1'){document.documentElement.dataset.hideBalances='true'}}catch{}",
+          }}
+        />
         {children}
         <PwaRegister />
       </body>

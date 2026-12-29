@@ -45,10 +45,10 @@ export function TxList({
                 {t.transaction_type === 'transfer'
                   ? fmt(d.tx.fromTo, { from: account(t.account_id), to: account(t.destination_account_id) })
                   : `${categories.find((c) => c.id === t.category_id)?.name ?? d.types.income}, ${account(t.account_id)}`}
-                {feeVal > 0 && ` · ${d.common.fee}: ${formatMoney(feeVal, currency)}`}
+                {feeVal > 0 && <span className="amt">{` · ${d.common.fee}: ${formatMoney(feeVal, currency)}`}</span>}
               </p>
             </div>
-            <p className={`whitespace-nowrap font-extrabold tabular-nums ${tone[t.transaction_type]}`}>
+            <p className={`amt whitespace-nowrap font-extrabold tabular-nums ${tone[t.transaction_type]}`}>
               <span className="sr-only">{d.types[t.transaction_type]} </span>
               {sign[t.transaction_type]} {formatMoney(t.amount, currency)}
             </p>

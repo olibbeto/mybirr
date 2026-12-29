@@ -31,7 +31,7 @@ export default async function Goals() {
         {(data as Goal[]).map((g) => (
           <div key={g.id} className="card space-y-2">
             <h2>{g.name}</h2>
-            <p>
+            <p className="amt">
               {fmt(d.goals.of, { current: formatMoney(g.current_amount, cur), target: formatMoney(g.target_amount, cur) })}
               {g.target_date && fmt(d.goals.by, { date: formatDisplayDate(g.target_date, calendar, locale) })}
             </p>

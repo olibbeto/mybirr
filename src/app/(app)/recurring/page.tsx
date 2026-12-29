@@ -51,7 +51,7 @@ export default async function RecurringPage() {
                     {Number(r.fee) > 0 ? ` · ${d.common.fee}: ${formatMoney(r.fee, cur)}` : ''}
                   </p>
                 </div>
-                <b className="whitespace-nowrap tabular-nums">{formatMoney(r.amount, cur)}</b>
+                <b className="amt whitespace-nowrap tabular-nums">{formatMoney(r.amount, cur)}</b>
                 <div className="flex gap-2">
                   <ActionForm
                     action={confirmRecurring}
@@ -115,7 +115,7 @@ export default async function RecurringPage() {
                         {Number(r.fee) > 0 ? ` · ${d.common.fee}: ${formatMoney(r.fee, cur)}` : ''}
                       </p>
                     </div>
-                    <b className="whitespace-nowrap tabular-nums">{formatMoney(r.amount, cur)}</b>
+                    <b className="amt whitespace-nowrap tabular-nums">{formatMoney(r.amount, cur)}</b>
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <ActionForm action={toggleRecurring} submit={r.active ? d.recurring.pause : d.recurring.resume} workingLabel={d.common.working} className="grid" buttonClass="btn-soft px-2.5! py-1! text-xs!">

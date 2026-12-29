@@ -296,7 +296,7 @@ export function SmartBudgetPlanner({
       <div className="space-y-3 rounded-xl border border-line p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-extrabold">{d.budgets.allocationTitle}</h3>
-          <span className="text-sm font-extrabold text-birr tabular-nums">
+          <span className="amt text-sm font-extrabold text-birr tabular-nums">
             {formatMoney(alloc.effectiveIncome, currency)}
           </span>
         </div>
@@ -312,19 +312,19 @@ export function SmartBudgetPlanner({
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
           <div className="rounded-lg bg-page p-2.5">
             <p className="text-[11px] font-bold text-birr">{d.budgets.bucketNeeds} ({needsPct}%)</p>
-            <p className="text-base font-extrabold tabular-nums">{formatMoney(alloc.needsAmount, currency)}</p>
+            <p className="amt text-base font-extrabold tabular-nums">{formatMoney(alloc.needsAmount, currency)}</p>
           </div>
           <div className="rounded-lg bg-page p-2.5">
             <p className="text-[11px] font-bold text-move">{d.budgets.bucketWants} ({wantsPct}%)</p>
-            <p className="text-base font-extrabold tabular-nums">{formatMoney(alloc.wantsAmount, currency)}</p>
+            <p className="amt text-base font-extrabold tabular-nums">{formatMoney(alloc.wantsAmount, currency)}</p>
           </div>
           <div className="rounded-lg bg-page p-2.5">
             <p className="text-[11px] font-bold text-deep">{d.budgets.bucketSavings} ({savingsPct}%)</p>
-            <p className="text-base font-extrabold tabular-nums">{formatMoney(alloc.savingsAmount, currency)}</p>
+            <p className="amt text-base font-extrabold tabular-nums">{formatMoney(alloc.savingsAmount, currency)}</p>
           </div>
           <div className="rounded-lg bg-page p-2.5">
             <p className="text-[11px] font-bold text-spend">{d.budgets.bucketDebt} ({debtPct}%)</p>
-            <p className="text-base font-extrabold tabular-nums">{formatMoney(alloc.debtAmount, currency)}</p>
+            <p className="amt text-base font-extrabold tabular-nums">{formatMoney(alloc.debtAmount, currency)}</p>
           </div>
         </div>
 
@@ -373,7 +373,7 @@ export function SmartBudgetPlanner({
             {changes.map((c) => (
               <li key={c.id} className="flex items-center justify-between gap-2 py-0.5">
                 <span className="font-semibold text-ink">{c.name}</span>
-                <span>
+                <span className="amt">
                   <span className="text-muted line-through">{formatMoney(c.oldAmt, currency)}</span>
                   {' → '}
                   <b className="text-birr">{formatMoney(c.newAmt, currency)}</b>

@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { logout } from '@/app/actions/auth';
 import { Brand } from '@/components/Brand';
 import { FloatingQuickAdd } from '@/components/FloatingQuickAdd';
+import { HideBalancesToggle } from '@/components/HideBalancesToggle';
 import { LocaleSwitch } from '@/components/LocaleSwitch';
 import { MobileNavDrawer } from '@/components/MobileNavDrawer';
 import { Nav } from '@/components/Nav';
@@ -32,6 +33,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
             >
               + {d.common.quickAdd}
             </Link>
+            <HideBalancesToggle locale={locale} />
             <LocaleSwitch locale={locale} dark />
             <span className="hidden max-w-[180px] truncate rounded-full border border-white/10 bg-white/6 px-3 py-1 text-xs font-medium text-[#d5deec] lg:inline-flex">
               {userLabel}

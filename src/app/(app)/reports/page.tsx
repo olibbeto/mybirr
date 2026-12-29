@@ -73,9 +73,9 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
                     ? formatEthMonthLabel(m.eth_year, m.eth_month, locale)
                     : monthLabel(m.month, locale)}
                 </td>
-                <td>{formatMoney(m.income, cur)}</td>
-                <td>{formatMoney(m.expense, cur)}</td>
-                <td>{formatMoney(m.closing_balance, cur)}</td>
+                <td className="amt">{formatMoney(m.income, cur)}</td>
+                <td className="amt">{formatMoney(m.expense, cur)}</td>
+                <td className="amt">{formatMoney(m.closing_balance, cur)}</td>
               </tr>
             ))}
           </tbody>

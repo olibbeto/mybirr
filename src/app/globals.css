@@ -69,3 +69,12 @@
   animation: shimmer 1.35s ease-in-out infinite;
   border-radius: 10px;
 }
+
+.amt {
+  transition: filter 150ms ease;
+}
+
+html[data-hide-balances="true"] .amt {
+  filter: blur(7px);
+  user-select: none;
+}

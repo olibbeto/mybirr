@@ -25,7 +25,7 @@ export function Breakdown({ rows, currency, locale = 'en' }: { rows: { name: str
           <li key={r.name}>
             <div className="mb-1 flex justify-between gap-2 text-sm">
               <span className="font-semibold">{displayName}</span>
-              <span className="tabular-nums">{formatMoney(r.total, currency)}</span>
+              <span className="amt tabular-nums">{formatMoney(r.total, currency)}</span>
             </div>
             <div className="bar"><div className="h-full bg-spend" style={{ width: `${(Number(r.total) / sum) * 100}%` }} /></div>
           </li>

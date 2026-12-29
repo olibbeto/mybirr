@@ -75,8 +75,8 @@ export default async function Accounts() {
                   </div>
                 </details>
               </div>
-              <p className="metric mt-3">{formatMoney(a.balance, cur)}</p>
-              <p className="hint mb-3">{fmt(d.accounts.openingBalance, { amount: formatMoney(a.opening_balance, cur) })}</p>
+              <p className="metric amt mt-3">{formatMoney(a.balance, cur)}</p>
+              <p className="hint amt mb-3">{fmt(d.accounts.openingBalance, { amount: formatMoney(a.opening_balance, cur) })}</p>
               {!a.archived_at && (
                 <details>
                   <summary className="cursor-pointer text-sm font-bold text-birr">{d.accounts.editAccount}</summary>
