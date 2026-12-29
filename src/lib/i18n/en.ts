@@ -167,6 +167,12 @@ export const en = {
     spendingForMonth: 'Spending ({month})',
     vsPrevMonth: '{sign}{pct}% vs {prev}',
     noPrevData: 'No spending in {prev}',
+    remindersTitle: 'Reminders',
+    overdueBadge: 'Overdue',
+    dueTodayBadge: 'Due today',
+    dueInDaysBadge: 'Due in {n}d',
+    loanLentReminder: '{name} owes you',
+    loanBorrowedReminder: 'You owe {name}',
   },
   tx: {
     title: 'Transactions',

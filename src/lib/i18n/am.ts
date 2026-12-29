@@ -169,6 +169,12 @@ export const am: Dict = {
     spendingForMonth: 'የ{month} ወጪ',
     vsPrevMonth: 'ከ{prev} {sign}{pct}%',
     noPrevData: 'በ{prev} ወጪ አልነበረም',
+    remindersTitle: 'ማስታወሻዎች',
+    overdueBadge: 'ጊዜው አልፏል',
+    dueTodayBadge: 'ዛሬ የሚከፈል',
+    dueInDaysBadge: 'በ {n} ቀን ውስጥ',
+    loanLentReminder: '{name} ይከፍልዎታል',
+    loanBorrowedReminder: 'ለ{name} ይከፍላሉ',
   },
   tx: {
     title: 'ግብይቶች',

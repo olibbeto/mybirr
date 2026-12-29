@@ -10,7 +10,7 @@ import { formatDisplayDate, formatFullDate, isDate, monthEnd, monthStart, todayI
 import { ethPeriodBounds, ethiopianToGregorian, formatEthMonthLabel, isoToJdn, jdnToIso, type CalendarMode } from '@/lib/ethiopian';
 import { fmt, getDict, type Locale } from '@/lib/i18n';
 import { formatMoney } from '@/lib/money';
-import { filteredTransactions, loadLists, type RecurringRule, type Tx } from '@/lib/transactions';
+import { filteredTransactions, loadLists, type LoanBalance, type RecurringRule, type Tx } from '@/lib/transactions';
 
 export const metadata = { title: 'Dashboard' };
 
@@ -107,7 +107,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const anchor = p.month && isDate(p.month) && p.month <= today ? p.month : today;
   const ctx = getMonthContext(anchor, today, calendar, locale);
 
-  const [lists, totals, periodRes, recent, dueRes, nwRes] = await Promise.all([
+  const soonRecurringLimit = jdnToIso(isoToJdn(today) + 3);
+  const soonLoanLimit = jdnToIso(isoToJdn(today) + 7);
+
+  const [lists, totals, periodRes, recent, dueRes, dueLoansRes, nwRes] = await Promise.all([
     loadLists(supabase),
     (calendar === 'ethiopian'
       ? supabase.rpc('eth_dashboard_totals', { p_date: today })
@@ -120,7 +123,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       p_prev_to: ctx.prevEnd,
     }).single(),
     filteredTransactions(supabase, {}).limit(6),
-    supabase.from('recurring_transactions').select('*').eq('active', true).lte('next_due_date', today).order('next_due_date'),
+    supabase.from('recurring_transactions').select('*').eq('active', true).lte('next_due_date', soonRecurringLimit).order('next_due_date'),
+    supabase.from('loan_balances').select('*').neq('status', 'paid').not('due_date', 'is', null).lte('due_date', soonLoanLimit).order('due_date'),
     supabase.rpc('net_worth_summary').single(),
   ]);
   if (totals.error || periodRes.error || recent.error) throw new Error('Could not load the dashboard.');
@@ -134,6 +138,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     net_worth: t.total_balance,
   }) as { available_balance: number; owed_to_me: number; i_owe: number; net_worth: number };
   const dueItems = (dueRes.data ?? []) as RecurringRule[];
+  const dueLoans = (dueLoansRes.data ?? []) as LoanBalance[];
 
   const curExp = Number(pt.expense);
   const prevExp = Number(pt.prev_expense);
@@ -184,31 +189,61 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         </div>
       </div>
 
-      {dueItems.length > 0 && (
+      {(dueItems.length > 0 || dueLoans.length > 0) && (
         <section className="card border-birr/30! bg-[#f2fbf7]! space-y-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-deep">{d.dashboard.dueRecurring} ({dueItems.length})</h2>
-            <Link href="/recurring" className="text-sm font-bold text-birr">{d.dashboard.reviewRecurring}</Link>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-deep">{d.dashboard.remindersTitle} ({dueItems.length + dueLoans.length})</h2>
+            <div className="flex gap-3 text-sm font-bold text-birr">
+              {dueItems.length > 0 && <Link href="/recurring">{d.nav.recurring}</Link>}
+              {dueLoans.length > 0 && <Link href="/loans">{d.nav.loans}</Link>}
+            </div>
           </div>
           <ul className="divide-y divide-birr/15">
-            {dueItems.slice(0, 4).map((r) => (
-              <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                <div className="min-w-0">
-                  <p className="font-bold">{r.description}</p>
-                  <p className="hint">{formatDisplayDate(r.next_due_date, calendar, locale)} · <span className="amt">{formatMoney(r.amount, cur)}{Number(r.fee) > 0 ? ` + ${formatMoney(r.fee, cur)}` : ''}</span></p>
-                </div>
-                <div className="flex gap-2">
-                  <ActionForm action={confirmRecurring} submit={d.common.confirm} workingLabel={d.common.working} className="grid" buttonClass="btn px-3! py-1.5! text-xs!">
-                    <input type="hidden" name="id" value={r.id} />
-                    <input type="hidden" name="due_date" value={r.next_due_date} />
-                  </ActionForm>
-                  <ActionForm action={skipRecurring} submit={d.common.skip} workingLabel={d.common.working} className="grid" buttonClass="btn-soft px-3! py-1.5! text-xs!">
-                    <input type="hidden" name="id" value={r.id} />
-                    <input type="hidden" name="due_date" value={r.next_due_date} />
-                  </ActionForm>
-                </div>
-              </li>
-            ))}
+            {dueItems.slice(0, 4).map((r) => {
+              const diff = isoToJdn(r.next_due_date) - isoToJdn(today);
+              const badge = diff < 0 ? d.dashboard.overdueBadge : diff === 0 ? d.dashboard.dueTodayBadge : fmt(d.dashboard.dueInDaysBadge, { n: diff });
+              const badgeCls = diff < 0 ? 'text-spend' : diff === 0 ? 'text-birr' : 'text-muted';
+              return (
+                <li key={`rec-${r.id}`} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                  <div className="min-w-0">
+                    <p className="font-bold">
+                      {r.description}{' '}
+                      <span className={`text-xs font-bold ${badgeCls}`}>({badge})</span>
+                    </p>
+                    <p className="hint">{formatDisplayDate(r.next_due_date, calendar, locale)} · <span className="amt">{formatMoney(r.amount, cur)}{Number(r.fee) > 0 ? ` + ${formatMoney(r.fee, cur)}` : ''}</span></p>
+                  </div>
+                  {diff <= 0 && (
+                    <div className="flex gap-2">
+                      <ActionForm action={confirmRecurring} submit={d.common.confirm} workingLabel={d.common.working} className="grid" buttonClass="btn px-3! py-1.5! text-xs!">
+                        <input type="hidden" name="id" value={r.id} />
+                        <input type="hidden" name="due_date" value={r.next_due_date} />
+                      </ActionForm>
+                      <ActionForm action={skipRecurring} submit={d.common.skip} workingLabel={d.common.working} className="grid" buttonClass="btn-soft px-3! py-1.5! text-xs!">
+                        <input type="hidden" name="id" value={r.id} />
+                        <input type="hidden" name="due_date" value={r.next_due_date} />
+                      </ActionForm>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+            {dueLoans.slice(0, 4).map((l) => {
+              const diff = isoToJdn(l.due_date!) - isoToJdn(today);
+              const badge = diff < 0 ? d.dashboard.overdueBadge : diff === 0 ? d.dashboard.dueTodayBadge : fmt(d.dashboard.dueInDaysBadge, { n: diff });
+              const badgeCls = diff < 0 ? 'text-spend' : diff === 0 ? 'text-birr' : 'text-muted';
+              return (
+                <li key={`loan-${l.id}`} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                  <div className="min-w-0">
+                    <p className="font-bold">
+                      {fmt(l.direction === 'lent' ? d.dashboard.loanLentReminder : d.dashboard.loanBorrowedReminder, { name: l.counterparty })}{' '}
+                      <span className={`text-xs font-bold ${badgeCls}`}>({badge})</span>
+                    </p>
+                    <p className="hint">{formatDisplayDate(l.due_date!, calendar, locale)} · <span className="amt">{formatMoney(l.remaining, cur)}</span></p>
+                  </div>
+                  <Link href="/loans" className="btn-soft px-3! py-1.5! text-xs!">{d.nav.loans}</Link>
+                </li>
+              );
+            })}
           </ul>
         </section>
       )}
