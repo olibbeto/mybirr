@@ -439,6 +439,10 @@ export const en = {
     addCategoryBtn: 'Add category',
     newCategoryName: 'New expense category',
     bucketLabel: 'Group',
+    confirmApplyTitle: 'Replace existing category limits?',
+    confirmApplyBody: 'Applying this method will update {n} existing category {word} for this month:',
+    confirmApplyNewNote: 'Plus {n} new category {word} will be added.',
+    confirmApplyBtn: 'Confirm & apply',
   },
   goals: {
     title: 'Savings goals',

@@ -441,6 +441,10 @@ export const am: Dict = {
     addCategoryBtn: 'ምድብ አክል',
     newCategoryName: 'አዲስ የወጪ ምድብ',
     bucketLabel: 'ቡድን',
+    confirmApplyTitle: 'ነባር የምድብ ገደቦች ይተኩ?',
+    confirmApplyBody: 'ይህን ዘዴ መተግበር ለዚህ ወር {n} ነባር የምድብ ገደቦችን ይቀይራል፡',
+    confirmApplyNewNote: 'በተጨማሪ {n} አዳዲስ የምድብ ገደቦች ይታከላሉ።',
+    confirmApplyBtn: 'አረጋግጥና ተግብር',
   },
   goals: {
     title: 'የቁጠባ ግቦች',

@@ -56,6 +56,7 @@ export function SmartBudgetPlanner({
 
   const [saveState, saveDispatch, saving] = useActionState<State, FormData>(saveBudgetPlan, {});
   const [applyState, applyDispatch, applying] = useActionState<State, FormData>(applySmartBudget, {});
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   const selectMethod = (id: BudgetMethodId) => {
     setMethod(id);
@@ -97,6 +98,25 @@ export function SmartBudgetPlanner({
 
   const statusMsg = applyState.error ?? saveState.error ?? applyState.ok ?? saveState.ok;
   const statusIsErr = Boolean(applyState.error ?? saveState.error);
+
+  const existingByCat = new Map(snapshot.categories.map((c) => [c.category_id, c]));
+  const changes = suggestedLimits
+    .map((item) => {
+      const prev = existingByCat.get(item.category_id);
+      return prev && prev.period_limit > 0 && Math.abs(prev.period_limit - item.amount) >= 0.01
+        ? { id: item.category_id, name: item.name, oldAmt: prev.period_limit, newAmt: item.amount }
+        : null;
+    })
+    .filter((x): x is { id: string; name: string; oldAmt: number; newAmt: number } => x !== null);
+  const newCount = suggestedLimits.filter((item) => !existingByCat.has(item.category_id)).length;
+
+  const handleApplyClick = () => {
+    if (changes.length > 0) {
+      setConfirmOpen(true);
+    } else {
+      startTransition(() => applyDispatch(buildFormData()));
+    }
+  };
 
   return (
     <section className="card space-y-5">
@@ -315,7 +335,7 @@ export function SmartBudgetPlanner({
         <button
           type="button"
           disabled={saving || applying || pctInvalid}
-          onClick={() => startTransition(() => applyDispatch(buildFormData()))}
+          onClick={handleApplyClick}
           className="btn"
         >
           {applying ? d.common.working : d.budgets.applyMethodBtn}
@@ -326,6 +346,46 @@ export function SmartBudgetPlanner({
           </p>
         )}
       </div>
+
+      {confirmOpen && (
+        <div className="rounded-xl border border-spend/30 bg-[#fff8f8] p-4 space-y-3" role="alertdialog" aria-labelledby="confirm-apply-title">
+          <p id="confirm-apply-title" className="text-sm font-extrabold text-ink">{d.budgets.confirmApplyTitle}</p>
+          <p className="hint">
+            {fmt(d.budgets.confirmApplyBody, { n: changes.length, word: changes.length === 1 ? 'limit' : 'limits' })}
+          </p>
+          <ul className="max-h-48 space-y-1 overflow-y-auto rounded-lg border border-line bg-white p-2.5 text-xs tabular-nums">
+            {changes.map((c) => (
+              <li key={c.id} className="flex items-center justify-between gap-2 py-0.5">
+                <span className="font-semibold text-ink">{c.name}</span>
+                <span>
+                  <span className="text-muted line-through">{formatMoney(c.oldAmt, currency)}</span>
+                  {' → '}
+                  <b className="text-birr">{formatMoney(c.newAmt, currency)}</b>
+                </span>
+              </li>
+            ))}
+          </ul>
+          {newCount > 0 && (
+            <p className="hint">{fmt(d.budgets.confirmApplyNewNote, { n: newCount, word: newCount === 1 ? 'limit' : 'limits' })}</p>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={applying}
+              onClick={() => {
+                setConfirmOpen(false);
+                startTransition(() => applyDispatch(buildFormData()));
+              }}
+              className="btn text-xs!"
+            >
+              {d.budgets.confirmApplyBtn}
+            </button>
+            <button type="button" onClick={() => setConfirmOpen(false)} className="btn-soft text-xs!">
+              {d.common.cancel}
+            </button>
+          </div>
+        </div>
+      )}
 
       <p className="hint">{d.budgets.guidelineDisclaimer}</p>
     </section>
