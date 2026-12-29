@@ -1,4 +1,4 @@
-import { archiveAccount, saveAccount } from '@/app/actions/data';
+import { archiveAccount, saveAccount, setAccountBalance } from '@/app/actions/data';
 import { AccountFields } from '@/components/AccountFields';
 import { ActionForm } from '@/components/ActionForm';
 import { requireUser } from '@/lib/auth';
@@ -78,12 +78,32 @@ export default async function Accounts() {
               <p className="metric amt mt-3">{formatMoney(a.balance, cur)}</p>
               <p className="hint amt mb-3">{fmt(d.accounts.openingBalance, { amount: formatMoney(a.opening_balance, cur) })}</p>
               {!a.archived_at && (
-                <details>
-                  <summary className="cursor-pointer text-sm font-bold text-birr">{d.accounts.editAccount}</summary>
-                  <ActionForm action={saveAccount} submit={d.common.saveChanges} workingLabel={d.common.working} className="fields mt-3">
-                    <AccountFields currency={cur} account={a} locale={locale} />
-                  </ActionForm>
-                </details>
+                <div className="space-y-2">
+                  <details>
+                    <summary className="cursor-pointer text-sm font-bold text-birr">{d.accounts.updateBalance}</summary>
+                    <ActionForm action={setAccountBalance} submit={d.accounts.saveBalance} workingLabel={d.common.working} className="fields mt-3">
+                      <input type="hidden" name="id" value={a.id} />
+                      <label className="col-span-full">
+                        {fmt(d.accounts.currentBalance, { cur })}
+                        <input
+                          key={`${a.id}-${a.balance}`}
+                          name="current_balance"
+                          inputMode="decimal"
+                          required
+                          defaultValue={a.balance}
+                          placeholder="0.00"
+                        />
+                        <span className="hint mt-1 block">{d.accounts.balanceAdjustHint}</span>
+                      </label>
+                    </ActionForm>
+                  </details>
+                  <details>
+                    <summary className="cursor-pointer text-sm font-semibold text-muted hover:text-ink">{d.accounts.editAccount}</summary>
+                    <ActionForm action={saveAccount} submit={d.common.saveChanges} workingLabel={d.common.working} className="fields mt-3">
+                      <AccountFields currency={cur} account={a} locale={locale} />
+                    </ActionForm>
+                  </details>
+                </div>
               )}
             </div>
           );
