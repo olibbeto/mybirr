@@ -22,8 +22,10 @@ export function LocaleSwitch({ locale, dark = false }: { locale: Locale; dark?: 
           router.refresh();
         });
       }}
-      className={`cursor-pointer whitespace-nowrap rounded-[9px] px-2.5 py-1.5 text-xs font-bold transition disabled:opacity-60 ${
-        dark ? 'bg-white/10 text-white hover:bg-white/20' : 'bg-[#eef1f6] text-[#293449] hover:bg-[#e2e6ee]'
+      className={`inline-flex h-8 cursor-pointer items-center justify-center whitespace-nowrap rounded-lg px-3 text-xs font-semibold transition disabled:opacity-60 ${
+        dark
+          ? 'border border-white/12 bg-white/8 text-white hover:bg-white/16'
+          : 'bg-[#eef1f6] text-[#293449] hover:bg-[#e2e6ee]'
       }`}
     >
       {next === 'am' ? 'አማርኛ' : 'English'}

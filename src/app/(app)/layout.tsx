@@ -16,20 +16,29 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const userLabel = profile.full_name || profile.email;
   return (
     <>
-      <header className="bg-navy text-white">
-        <div className="mx-auto flex max-w-[1120px] items-center justify-between gap-3 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-3 sm:px-5 md:pt-5">
+      <header className="bg-navy text-white shadow-[0_2px_12px_rgba(16,24,39,0.18)]">
+        <div className="mx-auto flex max-w-[1120px] items-center justify-between gap-4 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-3.5 sm:px-5 md:pt-4 md:pb-3.5">
           <div className="flex min-w-0 items-center gap-3">
             <MobileNavDrawer locale={locale} userLabel={userLabel} />
-            <Brand locale={locale} />
+            <Link href="/dashboard" className="rounded-lg focus-visible:outline-mint">
+              <Brand locale={locale} />
+            </Link>
           </div>
-          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-            <Link href="/quick-add" className="hidden rounded-[9px] bg-birr px-3 py-1.5 text-xs font-bold text-white hover:brightness-95 sm:inline-flex">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
+            <Link
+              href="/quick-add"
+              className="hidden h-8 items-center rounded-lg bg-birr px-3 text-xs font-bold text-white shadow-xs transition hover:brightness-105 sm:inline-flex"
+            >
               + {d.common.quickAdd}
             </Link>
             <LocaleSwitch locale={locale} dark />
-            <span className="hidden truncate text-sm text-[#c4cfdf] md:block">{userLabel}</span>
+            <span className="hidden max-w-[180px] truncate rounded-full border border-white/10 bg-white/6 px-3 py-1 text-xs font-medium text-[#d5deec] lg:inline-flex">
+              {userLabel}
+            </span>
             <form action={logout} className="hidden md:block">
-              <button className="btn bg-white/10! px-3! py-1.5! text-xs!">{d.common.logOut}</button>
+              <button className="inline-flex h-8 cursor-pointer items-center justify-center rounded-lg border border-white/12 bg-white/8 px-3 text-xs font-semibold text-white transition hover:bg-white/16">
+                {d.common.logOut}
+              </button>
             </form>
           </div>
         </div>
