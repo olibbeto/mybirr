@@ -311,6 +311,8 @@ export const en = {
     archived: 'archived',
     overdraftOn: 'overdraft on',
     openingBalance: 'Opening balance {amount}',
+    currentBalance: 'Current balance ({cur})',
+    balanceAdjustHint: 'Updating your current balance adjusts the opening balance while keeping past transactions intact.',
     editAccount: 'Edit account',
     archive: 'Archive',
     restore: 'Restore',

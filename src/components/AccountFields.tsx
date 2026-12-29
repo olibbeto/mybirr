@@ -1,4 +1,4 @@
-import { getDict, type Locale } from '@/lib/i18n';
+import { fmt, getDict, type Locale } from '@/lib/i18n';
 import { ACCOUNT_TYPES, type Account } from '@/lib/transactions';
 
 export function AccountFields({ currency, account, locale = 'en' }: { currency: string; account?: Account; locale?: Locale }) {
@@ -46,10 +46,25 @@ export function AccountFields({ currency, account, locale = 'en' }: { currency: 
           ))}
         </select>
       </label>
-      <label className="col-span-full">
-        {d.accounts.openingBalance.replace('{amount}', `(${currency})`)}
-        <input name="opening_balance" inputMode="decimal" required defaultValue={account?.opening_balance} placeholder="0.00" />
-      </label>
+      {account ? (
+        <label className="col-span-full">
+          {fmt(d.accounts.currentBalance, { cur: currency })}
+          <input
+            key={`${account.id}-${account.balance}`}
+            name="current_balance"
+            inputMode="decimal"
+            required
+            defaultValue={account.balance}
+            placeholder="0.00"
+          />
+          <span className="hint mt-1 block">{d.accounts.balanceAdjustHint}</span>
+        </label>
+      ) : (
+        <label className="col-span-full">
+          {d.accounts.openingBalance.replace('{amount}', `(${currency})`)}
+          <input name="opening_balance" inputMode="decimal" required placeholder="0.00" />
+        </label>
+      )}
       <label className="check col-span-full">
         <input type="checkbox" name="allow_overdraft" defaultChecked={account?.allow_overdraft} />
         {d.accounts.allowOverdraft}

@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation';
 import { requireUser } from '@/lib/auth';
 import { isDate, monthStart, todayISO } from '@/lib/dates';
 import { LOCALE_COOKIE, normalizeLocale } from '@/lib/i18n';
-import { CURRENCIES, parseAmount } from '@/lib/money';
+import { adjustOpeningForBalance, CURRENCIES, parseAmount } from '@/lib/money';
 import { ACCOUNT_TYPES } from '@/lib/transactions';
 import { dbState, type State } from './state';
 
@@ -19,13 +19,28 @@ const done = (error: Parameters<typeof dbState>[0], ok: string) => {
 export async function saveAccount(_: State, fd: FormData): Promise<State> {
   const { supabase } = await requireUser();
   const overdraft = fd.get('allow_overdraft') === 'on';
-  const opening = parseAmount(fd.get('opening_balance'), { allowZero: true, allowNegative: overdraft });
   const name = text(fd, 'account_name');
   const type = text(fd, 'account_type');
   if (!name || !(type in ACCOUNT_TYPES)) return { error: 'Enter an account name and type.' };
-  if (opening === null) return { error: 'Enter the opening balance as a number with up to 2 decimals.' };
-  const row = { account_name: name, account_type: type, opening_balance: opening, allow_overdraft: overdraft };
   const id = text(fd, 'id');
+
+  let opening: string | null = null;
+  if (id && fd.has('current_balance')) {
+    const targetBalance = parseAmount(fd.get('current_balance'), { allowZero: true, allowNegative: overdraft });
+    if (targetBalance === null) return { error: 'Enter the current balance as a number with up to 2 decimals.' };
+    const { data: existing, error: fetchErr } = await supabase
+      .from('account_balances')
+      .select('balance, opening_balance')
+      .eq('id', id)
+      .single();
+    if (fetchErr || !existing) return dbState(fetchErr, '');
+    opening = adjustOpeningForBalance(existing.opening_balance, existing.balance, targetBalance);
+  } else {
+    opening = parseAmount(fd.get('opening_balance'), { allowZero: true, allowNegative: overdraft });
+    if (opening === null) return { error: 'Enter the opening balance as a number with up to 2 decimals.' };
+  }
+
+  const row = { account_name: name, account_type: type, opening_balance: opening, allow_overdraft: overdraft };
   const { error } = id
     ? await supabase.from('accounts').update(row).eq('id', id).select('id').single()
     : await supabase.from('accounts').insert(row);

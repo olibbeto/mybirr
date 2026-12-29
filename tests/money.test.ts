@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { toCsv } from '../src/lib/csv';
 import { isDate, todayISO } from '../src/lib/dates';
-import { parseAmount } from '../src/lib/money';
+import { adjustOpeningForBalance, parseAmount } from '../src/lib/money';
 
 describe('parseAmount', () => {
   it('keeps exact decimal text', () => expect(parseAmount('1,000.10')).toBe('1000.10'));
@@ -9,6 +9,16 @@ describe('parseAmount', () => {
   it('allows zero or negative only when asked', () => {
     expect(parseAmount('0', { allowZero: true })).toBe('0');
     expect(parseAmount('-5', { allowNegative: true })).toBe('-5');
+  });
+});
+describe('adjustOpeningForBalance', () => {
+  it('computes exact opening balance delta without float drift', () => {
+    expect(adjustOpeningForBalance('1000.00', '4500.10', '5200.30')).toBe('1700.20');
+    expect(adjustOpeningForBalance('500.00', '500.00', '0')).toBe('0.00');
+    expect(adjustOpeningForBalance('100.00', '250.00', '50.00')).toBe('-100.00');
+  });
+  it('keeps opening balance unchanged when target matches current', () => {
+    expect(adjustOpeningForBalance('1000.00', '4500.00', '4500')).toBe('1000.00');
   });
 });
 describe('csv', () => {

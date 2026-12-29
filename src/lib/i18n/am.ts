@@ -313,6 +313,8 @@ export const am: Dict = {
     archived: 'የተቀመጠ',
     overdraftOn: 'ኦቨርድራፍት ክፍት',
     openingBalance: 'መነሻ ቀሪ {amount}',
+    currentBalance: 'አሁን ያለ ቀሪ ({cur})',
+    balanceAdjustHint: 'አሁን ያለውን ቀሪ ሲያስተካክሉ ያለፉ ግብይቶች ሳይነኩ መነሻ ቀሪው በራስ-ሰር ይስተካከላል።',
     editAccount: 'ሂሳብ አርም',
     archive: 'አስቀምጥ (Archive)',
     restore: 'መልስ',
