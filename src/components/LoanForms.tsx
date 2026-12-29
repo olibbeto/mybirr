@@ -48,7 +48,7 @@ export function NewLoanForm({
         {d.loans.principal} ({currency})
         <input name="principal" inputMode="decimal" required placeholder="1000" />
       </label>
-      <DateField name="loan_date" label={d.loans.loanDate} calendar={calendar} locale={locale} value={loanDate} onChange={setLoanDate} required />
+      <DateField name="loan_date" label={d.loans.loanDate} calendar={calendar} locale={locale} value={loanDate} onChange={setLoanDate} maxDate={today} required />
       <DateField name="due_date" label={d.loans.dueDate} calendar={calendar} locale={locale} value={dueDate} onChange={setDueDate} allowEmpty />
       <label className="col-span-full">
         {d.loans.accountOptional}
@@ -102,7 +102,7 @@ export function RepaymentForm({
         {d.loans.repaymentAmount} ({currency})
         <input name="amount" inputMode="decimal" required placeholder={String(remaining)} />
       </label>
-      <DateField name="repayment_date" label={d.loans.repaymentDate} calendar={calendar} locale={locale} value={repayDate} onChange={setRepayDate} required />
+      <DateField name="repayment_date" label={d.loans.repaymentDate} calendar={calendar} locale={locale} value={repayDate} onChange={setRepayDate} maxDate={today} required />
       <label className="col-span-full">
         {d.loans.accountOptional}
         <select name="account_id" defaultValue={defaultAccountId ?? ''}>

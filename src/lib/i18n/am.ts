@@ -67,6 +67,7 @@ export const am: Dict = {
     ethYear: 'ዓመት',
     ethMonth: 'ወር',
     ethDay: 'ቀን',
+    futureDateError: 'ቀኑ ወደፊት መሆን አይችልም።',
   },
   auth: {
     loginTitle: 'ግባ',

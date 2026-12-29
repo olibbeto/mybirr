@@ -74,7 +74,7 @@ export function TransactionForm({
     if (parsed.amount) setAmount(parsed.amount);
     if (parsed.fee) setFee(parsed.fee);
     else if (parsed.transaction_type === 'income') setFee('');
-    if (parsed.date) setDate(parsed.date);
+    if (parsed.date) setDate(parsed.date <= today ? parsed.date : today);
     if (parsed.description) setDescription(parsed.description);
     if (matchedAccountId) setAccountId(matchedAccountId);
   };
@@ -225,17 +225,21 @@ export function TransactionForm({
               <div className="grid grid-cols-7 gap-1.5">
                 {weekDates.map((iso, idx) => {
                   const active = selectedDays.includes(iso);
+                  const disabled = iso > today;
                   const dayNum = calendar === 'ethiopian' ? gregorianToEthiopian(iso).day : Number(iso.slice(8, 10));
                   return (
                     <button
                       key={iso}
                       type="button"
+                      disabled={disabled}
                       aria-pressed={active}
                       onClick={() => toggleDay(iso)}
-                      className={`flex cursor-pointer flex-col items-center rounded-xl border py-2 text-xs font-bold transition ${
-                        active
-                          ? 'border-birr bg-birr text-white shadow-[0_4px_12px_rgba(22,132,91,0.22)]'
-                          : 'border-[#dce2eb] bg-white text-ink hover:border-birr/60'
+                      className={`flex flex-col items-center rounded-xl border py-2 text-xs font-bold transition ${
+                        disabled
+                          ? 'cursor-not-allowed border-line bg-page/60 text-muted/50'
+                          : active
+                            ? 'cursor-pointer border-birr bg-birr text-white shadow-[0_4px_12px_rgba(22,132,91,0.22)]'
+                            : 'cursor-pointer border-[#dce2eb] bg-white text-ink hover:border-birr/60'
                       }`}
                     >
                       <span>{d.tx.weekdaysShort[idx]}</span>
@@ -332,6 +336,7 @@ export function TransactionForm({
                 locale={locale}
                 value={date}
                 onChange={setDate}
+                maxDate={today}
                 required
               />
             )}
@@ -343,6 +348,7 @@ export function TransactionForm({
                 locale={locale}
                 value={date}
                 onChange={setDate}
+                maxDate={today}
                 required
                 className="col-span-full"
               />

@@ -20,6 +20,7 @@ type Props = {
   required?: boolean;
   className?: string;
   allowEmpty?: boolean;
+  maxDate?: string;
 };
 
 export function DateField({
@@ -33,6 +34,7 @@ export function DateField({
   required,
   className = '',
   allowEmpty = false,
+  maxDate,
 }: Props) {
   const d = getDict(locale);
   const controlled = value !== undefined;
@@ -79,6 +81,7 @@ export function DateField({
           type="date"
           name={name}
           required={required}
+          max={maxDate}
           value={iso}
           onChange={(e) => setIso(e.target.value)}
         />
@@ -115,6 +118,7 @@ export function DateField({
 
   const parsedY = ey.length === 4 ? Number(ey) : 2019;
   const maxDay = ethDaysInMonth(parsedY, Number(em)) || 30;
+  const isFuture = Boolean(maxDate && iso && /^\d{4}-\d{2}-\d{2}$/.test(iso) && iso > maxDate);
 
   return (
     <div className={`min-w-0 space-y-1 ${className}`}>
@@ -152,6 +156,7 @@ export function DateField({
         />
       </div>
       {iso && <p className="hint">{iso}</p>}
+      {isFuture && <p role="status" className="text-xs font-semibold text-spend">{d.common.futureDateError}</p>}
     </div>
   );
 }

@@ -51,6 +51,7 @@ export async function saveTransaction(_: State, fd: FormData): Promise<State> {
   if (!amount) return { error: 'Enter an amount greater than zero, with up to 2 decimals.' };
   if (fee === null) return { error: 'Enter the fee as zero or a positive number with up to 2 decimals.' };
   if (!isDate(date)) return { error: 'Choose a valid date.' };
+  if (date > todayISO()) return { error: 'Transaction date cannot be in the future.' };
   if (!description) return { error: 'Add a description.' };
   const transfer = type === 'transfer';
   const row = {
@@ -79,10 +80,12 @@ export async function saveDailyWork(_: State, fd: FormData): Promise<State> {
   const description = text(fd, 'description') || 'Daily work';
   const rawDates = fd.getAll('dates').map((v) => String(v).trim()).filter(isDate);
   const dates = Array.from(new Set(rawDates)).sort();
+  const today = todayISO();
 
   if (!accountId) return { error: 'Choose an account.' };
   if (!rate) return { error: 'Enter a daily rate greater than zero.' };
   if (!dates.length) return { error: 'Tap at least one worked day.' };
+  if (dates.some((d) => d > today)) return { error: 'Worked dates cannot be in the future.' };
   if (dates.length > 14) return { error: 'Select up to 14 days at a time.' };
 
   const { data: count, error } = await supabase.rpc('log_daily_work', {
@@ -182,6 +185,7 @@ export async function saveLoan(_: State, fd: FormData): Promise<State> {
   if (!counterparty) return { error: 'Enter the person or organization.' };
   if (!principal) return { error: 'Enter a principal amount greater than zero.' };
   if (!isDate(loanDate)) return { error: 'Choose a valid loan date.' };
+  if (loanDate > todayISO()) return { error: 'Loan date cannot be in the future.' };
   if (dueDate && !isDate(dueDate)) return { error: 'Choose a valid due date.' };
   if (dueDate && dueDate < loanDate) return { error: 'Due date cannot be before the loan date.' };
   const id = text(fd, 'id');
@@ -208,6 +212,7 @@ export async function addRepayment(_: State, fd: FormData): Promise<State> {
   if (!loanId) return { error: 'Loan not found.' };
   if (!amount) return { error: 'Enter a repayment amount greater than zero.' };
   if (!isDate(repaymentDate)) return { error: 'Choose a valid repayment date.' };
+  if (repaymentDate > todayISO()) return { error: 'Repayment date cannot be in the future.' };
   const { error } = await supabase.from('loan_repayments').insert({
     loan_id: loanId, amount, repayment_date: repaymentDate, account_id: accountId, note,
   });

@@ -65,6 +65,7 @@ export const en = {
     ethYear: 'Year',
     ethMonth: 'Month',
     ethDay: 'Day',
+    futureDateError: 'Date cannot be in the future.',
   },
   auth: {
     loginTitle: 'Log in',
