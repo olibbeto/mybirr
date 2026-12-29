@@ -35,18 +35,18 @@ export type MethodMeta = {
   wantsPct: number;
   savingsPct: number;
   debtPct: number;
-  sourceRef: string;
+  sourceRef?: string;
 };
 
 export const BUDGET_METHODS: MethodMeta[] = [
-  { id: '50_30_20', needsPct: 50, wantsPct: 30, savingsPct: 20, debtPct: 0, sourceRef: 'Elizabeth Warren & Amelia Warren Tyagi — All Your Worth' },
-  { id: '70_20_10', needsPct: 70, wantsPct: 0, savingsPct: 20, debtPct: 10, sourceRef: 'High cost-of-living percentage adaptation (Investopedia)' },
-  { id: '80_20', needsPct: 80, wantsPct: 0, savingsPct: 20, debtPct: 0, sourceRef: 'Reverse / "Anti-Budget" framework' },
-  { id: '60_30_10', needsPct: 60, wantsPct: 10, savingsPct: 20, debtPct: 10, sourceRef: 'Adapted from Richard Jenkins — The 60% Solution' },
-  { id: 'pay_yourself_first', needsPct: 55, wantsPct: 25, savingsPct: 20, debtPct: 0, sourceRef: 'CFPB (consumerfinance.gov) savings-first principle' },
-  { id: 'zero_based', needsPct: 50, wantsPct: 25, savingsPct: 15, debtPct: 10, sourceRef: 'Zero-Based Budgeting (CFPB / Investopedia)' },
-  { id: 'envelope', needsPct: 55, wantsPct: 25, savingsPct: 20, debtPct: 0, sourceRef: 'Envelope System (FDIC Money Smart / CFPB)' },
-  { id: 'custom', needsPct: 50, wantsPct: 30, savingsPct: 20, debtPct: 0, sourceRef: 'User-defined custom allocation' },
+  { id: '50_30_20', needsPct: 50, wantsPct: 30, savingsPct: 20, debtPct: 0, sourceRef: 'Elizabeth Warren & Amelia Warren Tyagi, All Your Worth (2005)' },
+  { id: '70_20_10', needsPct: 70, wantsPct: 0, savingsPct: 20, debtPct: 10 },
+  { id: '80_20', needsPct: 80, wantsPct: 0, savingsPct: 20, debtPct: 0 },
+  { id: '60_30_10', needsPct: 60, wantsPct: 10, savingsPct: 20, debtPct: 10, sourceRef: 'Adapted from Richard Jenkins, "The 60% Solution" (MSN Money, 2005)' },
+  { id: 'pay_yourself_first', needsPct: 55, wantsPct: 25, savingsPct: 20, debtPct: 0, sourceRef: 'George S. Clason, The Richest Man in Babylon (1926)' },
+  { id: 'zero_based', needsPct: 50, wantsPct: 25, savingsPct: 15, debtPct: 10, sourceRef: 'Peter A. Pyhrr, "Zero-Base Budgeting" (Harvard Business Review, 1970)' },
+  { id: 'envelope', needsPct: 55, wantsPct: 25, savingsPct: 20, debtPct: 0 },
+  { id: 'custom', needsPct: 50, wantsPct: 30, savingsPct: 20, debtPct: 0 },
 ];
 
 export function getMethodMeta(id: BudgetMethodId): MethodMeta {
