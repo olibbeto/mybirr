@@ -11,7 +11,7 @@ export function SmsPastePanel({
 }: {
   locale: Locale;
   accounts: Account[];
-  onParsed: (parsed: ParsedSms, matchedAccountId?: string) => void;
+  onParsed: (parsed: ParsedSms, matchedAccountId?: string, matchedDestAccount?: Account) => void;
 }) {
   const d = getDict(locale);
   const [text, setText] = useState('');
@@ -28,8 +28,15 @@ export function SmsPastePanel({
       const hint = parsed.sourceHint.toLowerCase();
       matched = accounts.find((a) => !a.archived_at && a.account_name.toLowerCase().includes(hint));
     }
-    onParsed(parsed, matched?.id);
-    const extra = matched ? ' ' + fmt(d.sms.accountMatched, { name: matched.account_name }) : '';
+    let matchedDest: Account | undefined;
+    if (parsed.destinationHint) {
+      const destHint = parsed.destinationHint.toLowerCase();
+      matchedDest = accounts.find(
+        (a) => !a.archived_at && a.id !== matched?.id && a.account_name.toLowerCase().includes(destHint),
+      );
+    }
+    onParsed(parsed, matched?.id, matchedDest);
+    const extra = matched ? ' ' + fmt(d.sms.accountMatched, { name: matched.account_name }) : ' ' + d.sms.chooseSource;
     setMsg({ text: d.sms.matched + extra, ok: true });
   };
 

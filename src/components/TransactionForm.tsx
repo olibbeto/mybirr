@@ -63,10 +63,11 @@ export function TransactionForm({
   const [weekMonday, setWeekMonday] = useState(() => mondayOfWeek(today));
   const [selectedDays, setSelectedDays] = useState<string[]>([today]);
 
+  const [suggestedTransferDest, setSuggestedTransferDest] = useState<{ id: string; name: string } | null>(null);
   const options = open.map((a) => <option key={a.id} value={a.id}>{a.account_name}</option>);
   if (!open.length) return <p className="empty">{d.tx.createAccountFirst}</p>;
 
-  const handleSms = (parsed: ParsedSms, matchedAccountId?: string) => {
+  const handleSms = (parsed: ParsedSms, matchedAccountId?: string, matchedDestAccount?: Account) => {
     if (!expenseOnly && parsed.transaction_type) {
       setType(parsed.transaction_type);
       if (parsed.transaction_type === 'income') setIncomeMode('regular');
@@ -76,7 +77,12 @@ export function TransactionForm({
     else if (parsed.transaction_type === 'income') setFee('');
     if (parsed.date) setDate(parsed.date <= today ? parsed.date : today);
     if (parsed.description) setDescription(parsed.description);
-    if (matchedAccountId) setAccountId(matchedAccountId);
+    setAccountId(matchedAccountId ?? '');
+    if (!expenseOnly && matchedDestAccount) {
+      setSuggestedTransferDest({ id: matchedDestAccount.id, name: matchedDestAccount.account_name });
+    } else {
+      setSuggestedTransferDest(null);
+    }
   };
 
   const resetFields = () => {
@@ -125,6 +131,37 @@ export function TransactionForm({
   return (
     <div>
       {!tx && <SmsPastePanel locale={locale} accounts={open} onParsed={handleSms} />}
+      {!tx && !expenseOnly && suggestedTransferDest && type !== 'transfer' && (
+        <div
+          role="status"
+          className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-birr/30 bg-birr-soft/50 px-3 py-2 text-xs"
+        >
+          <span className="font-semibold text-ink">
+            {fmt(d.sms.suggestTransfer, { name: suggestedTransferDest.name })}
+          </span>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setType('transfer');
+                setDestId(suggestedTransferDest.id);
+                setCategoryId('');
+                setSuggestedTransferDest(null);
+              }}
+              className="btn px-2.5! py-1! text-xs!"
+            >
+              {d.sms.switchTransfer}
+            </button>
+            <button
+              type="button"
+              onClick={() => setSuggestedTransferDest(null)}
+              className="btn-soft px-2.5! py-1! text-xs!"
+            >
+              {d.sms.keepExpense}
+            </button>
+          </div>
+        </div>
+      )}
       {!expenseOnly && (
         <div className="mb-3.5 grid grid-cols-3 gap-2" role="group" aria-label={d.common.type}>
           {(['expense', 'income', 'transfer'] as const).map((t) => (
@@ -371,7 +408,8 @@ export function TransactionForm({
             )}
             <label className={type === 'transfer' ? 'col-span-full' : ''}>
               {type === 'transfer' ? d.common.fromAccount : d.common.account}
-              <select name="account_id" value={accountId} onChange={(e) => setAccountId(e.target.value)}>
+              <select name="account_id" required value={accountId} onChange={(e) => setAccountId(e.target.value)}>
+                {accountId === '' && <option value="">{d.common.choose}</option>}
                 {options}
               </select>
             </label>

@@ -230,6 +230,10 @@ export const en = {
     matched: 'Form pre-filled from SMS. Please review carefully before saving.',
     noMatch: 'Could not find an amount or type in that message. Fill the form manually.',
     accountMatched: 'Matched account: {name}.',
+    chooseSource: 'Source account unclear — please choose the account below.',
+    suggestTransfer: 'Destination matches your {name} account. Record as a transfer instead?',
+    switchTransfer: 'Switch to transfer',
+    keepExpense: 'Keep as expense',
     clear: 'Clear SMS',
   },
   quickAdd: {

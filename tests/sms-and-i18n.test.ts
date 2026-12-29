@@ -35,6 +35,29 @@ describe('parseBankSms', () => {
     expect(r.description).toBe('Sara Tesfaye');
   });
 
+  it('parses Awash to Zemen Bank transfer with charge + VAT + EDRRF without reading balance', () => {
+    const r = parseBankSms(
+      'Dear Customer , You have transferred to other bank ETB 20,000 To 1211110*****012 (Test Person) In Zemen Bank with charge of 98.00 VAT: 14.70 EDRRF 4.90 ETB. Your available Balance is ETB 100,168.10. Receipt Link: https://awashpay.awashbank.com:8225/TEST. Contact Center 8980.',
+    );
+    expect(r.rawMatched).toBe(true);
+    expect(r.transaction_type).toBe('expense');
+    expect(r.amount).toBe('20000');
+    expect(r.fee).toBe('117.60');
+    expect(r.description).toBe('To Test Person');
+    expect(r.sourceHint).toBe('Awash');
+    expect(r.destinationHint).toBe('Zemen');
+  });
+
+  it('does not treat destination bank as source or balance as amount when source is unclear', () => {
+    const r = parseBankSms(
+      'You have transferred ETB 1,500 To 1211110*****012 (Test Person) In Zemen Bank. Your available Balance is ETB 100,168.10.',
+    );
+    expect(r.sourceHint).toBeUndefined();
+    expect(r.destinationHint).toBe('Zemen');
+    expect(r.amount).toBe('1500');
+    expect(r.fee).toBeUndefined();
+  });
+
   it('returns rawMatched=false on unrelated text', () => {
     expect(parseBankSms('Hello, meet me at 5pm').rawMatched).toBe(false);
   });

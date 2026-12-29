@@ -8,8 +8,30 @@ export type ParsedSms = {
   date?: string; // ISO YYYY-MM-DD
   description?: string;
   sourceHint?: string;
+  destinationHint?: string;
   rawMatched: boolean;
 };
+
+const URL_BANK_HINTS: Array<[RegExp, string]> = [
+  [/awash(?:bank|pay)/i, 'Awash'],
+  [/combanketh|cbe\.com\.et/i, 'CBE'],
+  [/telebirr|ethiotelecom/i, 'Telebirr'],
+  [/dashenbank/i, 'Dashen'],
+  [/bankofabyssinia/i, 'Abyssinia'],
+  [/zemenbank/i, 'Zemen'],
+  [/coopbank/i, 'Coop'],
+  [/nibbank/i, 'Nib'],
+  [/bunnabank/i, 'Bunna'],
+  [/wegagenbank/i, 'Wegagen'],
+  [/hibretbank/i, 'Hibret'],
+  [/berhanbank/i, 'Berhan'],
+  [/abaybank/i, 'Abay'],
+  [/enatbank/i, 'Enat'],
+  [/amharabank/i, 'Amhara'],
+  [/zamzambank/i, 'ZamZam'],
+  [/hijrabank/i, 'Hijra'],
+  [/anbesabank|lionbank/i, 'Lion'],
+];
 
 const BANK_HINTS: Array<[RegExp, string]> = [
   [/telebirr|ቴሌብር/i, 'Telebirr'],
@@ -80,10 +102,59 @@ function detectType(text: string): ParsedSms['transaction_type'] {
   return undefined;
 }
 
+function stripBalanceClauses(text: string): string {
+  return text
+    .replace(
+      /(?:your\s+)?(?:available|current|new|closing|remaining|ledger|account)?\s*balance\s*(?:is|:)?\s*(?:ETB|Birr|Br\.?|ብር)?\s*[\d,]+(?:\.\d{1,2})?(?:\s*(?:ETB|Birr|Br\.?|ብር))?\.?/gi,
+      ' ',
+    )
+    .replace(/ቀሪ\s*ሂሳብ\s*[:፡]?\s*(?:ብር)?\s*[\d,]+(?:\.\d{1,2})?(?:\s*ብር)?\.?/g, ' ')
+    .replace(/https?:\/\/\S+/gi, ' ');
+}
+
+function detectBanks(text: string): { sourceHint?: string; destinationHint?: string } {
+  // 1. Check receipt / portal URLs for the sending bank (never opened or fetched).
+  let sourceFromUrl: string | undefined;
+  const urls = text.match(/https?:\/\/\S+/gi) ?? [];
+  for (const url of urls) {
+    const hit = URL_BANK_HINTS.find(([re]) => re.test(url))?.[1];
+    if (hit) {
+      sourceFromUrl = hit;
+      break;
+    }
+  }
+
+  // 2. Detect explicit destination bank clauses (e.g. "In Zemen Bank", "at Dashen Bank").
+  let destinationHint: string | undefined;
+  let textWithoutDest = text;
+  const destMatch = text.match(
+    /\b(?:in|into|at)\s+(?:the\s+)?([A-Za-z0-9\s]{2,40}?\bBank|Telebirr|CBE\s*Birr|M-?Pesa)\b/i,
+  );
+  if (destMatch) {
+    const hit = BANK_HINTS.find(([re]) => re.test(destMatch[1]))?.[1];
+    if (hit) {
+      destinationHint = hit;
+      textWithoutDest = text.replace(destMatch[0], ' ');
+    }
+  }
+
+  // 3. Determine source bank from URL first, otherwise from non-destination text.
+  let sourceHint = sourceFromUrl;
+  if (!sourceHint) {
+    const nonUrlText = textWithoutDest.replace(/https?:\/\/\S+/gi, ' ');
+    const hit = BANK_HINTS.find(([re]) => re.test(nonUrlText))?.[1];
+    if (hit && hit !== destinationHint) {
+      sourceHint = hit;
+    }
+  }
+
+  return { sourceHint, destinationHint };
+}
+
 function detectAmount(text: string): string | undefined {
-  // Prefer explicit currency-labeled transaction amount (avoid balance / fee / VAT lines).
+  // Prefer explicit currency-labeled transaction amount (balance & URLs already stripped).
   const patterns = [
-    /(?:debited|credited|transferred|paid|sent|received|withdrawn|deposited|payment|purchase)(?:\s+(?:with|of|amount))?\s*(?:ETB|Birr|Br\.?|ብር)\s*([\d,]+(?:\.\d{1,2})?)/i,
+    /(?:debited|credited|transferred|paid|sent|received|withdrawn|deposited|payment|purchase)(?:\s+(?:with|of|amount|to\s+other\s+bank))?\s*(?:ETB|Birr|Br\.?|ብር)\s*([\d,]+(?:\.\d{1,2})?)/i,
     /(?:debited|credited|transferred|paid|sent|received|withdrawn|deposited|payment|purchase)(?:\s+(?:with|of|amount))?\s*([\d,]+(?:\.\d{1,2})?)\s*(?:ETB|Birr|Br\.?|ብር)/i,
     /(?:amount|amt)[:\s]*(?:ETB|Birr|Br\.?|ብር)?\s*([\d,]+(?:\.\d{1,2})?)/i,
     /(?:ETB|Birr|Br\.?)\s*([\d,]+(?:\.\d{1,2})?)/i,
@@ -101,26 +172,44 @@ function detectAmount(text: string): string | undefined {
 
 function detectFee(text: string): string | undefined {
   let fee: string | undefined;
+  const addPart = (raw?: string) => {
+    if (!raw) return;
+    const v = cleanNum(raw);
+    if (v) fee = fee ? addDecimals(fee, v) : v;
+  };
+
   const chargePatterns = [
-    /(?:service\s*(?:fee|charge)|s\.?\s*charge|transaction\s*fee|commission|fee|የአገልግሎት\s*ክፍያ)(?:\s+(?:is|of|:))?\s*(?:ETB|Birr|Br\.?|ብር)?\s*([\d,]+(?:\.\d{1,2})?)/i,
-    /(?:ETB|Birr|Br\.?)\s*([\d,]+(?:\.\d{1,2})?)\s*(?:service\s*(?:fee|charge)|fee|commission)/i,
+    /(?:\b(?:service\s*(?:fee|charge)|s\.?\s*charge|transaction\s*fee|commission|charge|fee)|የአገልግሎት\s*ክፍያ)(?:\s*(?::|\b(?:is|of)\b))?\s*(?:ETB|Birr|Br\.?|ብር)?\s*([\d,]+(?:\.\d{1,2})?)/i,
+    /(?:ETB|Birr|Br\.?)\s*([\d,]+(?:\.\d{1,2})?)\s*(?:service\s*(?:fee|charge)|charge|fee|commission)/i,
   ];
   for (const re of chargePatterns) {
     const m = text.match(re);
     if (m) {
-      const v = cleanNum(m[1]);
-      if (v) { fee = v; break; }
+      addPart(m[1]);
+      break;
     }
   }
-  const vatMatch = text.match(/\b(?:vat|tax)(?:\s*(?:\(\d+%?\)|15%?))?(?:\s+(?:is|of|:))?\s*(?:ETB|Birr|Br\.?|ብር)?\s*([\d,]+(?:\.\d{1,2})?)/i);
-  if (vatMatch) {
-    const vat = cleanNum(vatMatch[1]);
-    if (vat) fee = fee ? addDecimals(fee, vat) : vat;
-  }
+  const vatMatch = text.match(/\b(?:vat|tax)(?:\s*(?:\(\d+%?\)|15%?))?(?:\s*(?::|\b(?:is|of)\b))?\s*(?:ETB|Birr|Br\.?|ብር)?\s*([\d,]+(?:\.\d{1,2})?)/i);
+  if (vatMatch) addPart(vatMatch[1]);
+
+  const edrrfMatch = text.match(/\bedrrf(?:\s*(?::|\b(?:is|of)\b))?\s*(?:ETB|Birr|Br\.?|ብር)?\s*([\d,]+(?:\.\d{1,2})?)/i);
+  if (edrrfMatch) addPart(edrrfMatch[1]);
+
   return fee;
 }
 
 function detectDescription(text: string, sourceHint?: string, type?: ParsedSms['transaction_type']): string | undefined {
+  const maskedTo = text.match(/\bto\s+[\d*xX-]{4,}\s*\(([^)]{2,50})\)/i);
+  if (maskedTo) {
+    const name = maskedTo[1].replace(/\s+/g, ' ').trim();
+    if (name) return `To ${name}`.slice(0, 70);
+  }
+  const maskedFrom = text.match(/\bfrom\s+[\d*xX-]{4,}\s*\(([^)]{2,50})\)/i);
+  if (maskedFrom) {
+    const name = maskedFrom[1].replace(/\s+/g, ' ').trim();
+    if (name) return `From ${name}`.slice(0, 70);
+  }
+
   const patterns = [
     /(?:paid|transferred|sent)\s+(?:ETB|Birr|Br\.?)?\s*[\d,.]+\s*(?:ETB|Birr|Br\.?)?\s+to\s+([A-Za-z0-9\s.&'()-]{2,50}?)(?=\s+(?:on|via|ref|with|your|current|balance|at|\.|,|\(|$))/i,
     /(?:received|credited)\s+(?:ETB|Birr|Br\.?)?\s*[\d,.]+\s*(?:ETB|Birr|Br\.?)?\s+from\s+([A-Za-z0-9\s.&'()-]{2,50}?)(?=\s+(?:on|via|ref|with|your|current|balance|at|\.|,|\(|$))/i,
@@ -146,12 +235,13 @@ export function parseBankSms(input: string): ParsedSms {
   const text = input.replace(/\s+/g, ' ').trim();
   if (!text) return { rawMatched: false };
 
-  const sourceHint = BANK_HINTS.find(([re]) => re.test(text))?.[1];
+  const { sourceHint, destinationHint } = detectBanks(text);
   const transaction_type = detectType(text);
-  const amount = detectAmount(text);
-  const fee = transaction_type === 'income' ? undefined : detectFee(text);
-  const date = parseDate(text);
-  const description = detectDescription(text, sourceHint, transaction_type);
+  const sanitized = stripBalanceClauses(text);
+  const amount = detectAmount(sanitized);
+  const fee = transaction_type === 'income' ? undefined : detectFee(sanitized);
+  const date = parseDate(sanitized);
+  const description = detectDescription(sanitized, sourceHint, transaction_type);
 
   return {
     transaction_type,
@@ -160,6 +250,7 @@ export function parseBankSms(input: string): ParsedSms {
     date,
     description,
     sourceHint,
+    destinationHint,
     rawMatched: Boolean(amount || transaction_type),
   };
 }

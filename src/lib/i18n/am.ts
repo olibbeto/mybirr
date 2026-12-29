@@ -232,6 +232,10 @@ export const am: Dict = {
     matched: 'ቅጹ ከSMS ተሞልቷል። ከማስቀመጥዎ በፊት በጥንቃቄ ያረጋግጡ።',
     noMatch: 'በዚህ መልእክት ውስጥ መጠን ወይም አይነት ማግኘት አልተቻለም። እባክዎ በእጅ ይሙሉ።',
     accountMatched: 'የተገኘ ሂሳብ፡ {name}።',
+    chooseSource: 'ምንጭ ሂሳቡ ግልጽ አይደለም — እባክዎ ከታች ያለውን ሂሳብ ይምረጡ።',
+    suggestTransfer: 'መድረሻው ከእርስዎ {name} ሂሳብ ጋር ይዛመዳል። በምትኩ እንደ ዝውውር ይመዝገብ?',
+    switchTransfer: 'ወደ ዝውውር ቀይር',
+    keepExpense: 'እንደ ወጪ አቆይ',
     clear: 'SMS አጽዳ',
   },
   quickAdd: {
