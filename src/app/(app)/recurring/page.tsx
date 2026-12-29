@@ -36,11 +36,9 @@ export default async function RecurringPage() {
         <p className="hint">{d.recurring.subtitle}</p>
       </div>
 
-      <section className="card space-y-3">
-        <h2>{d.recurring.dueNow} ({due.length})</h2>
-        {!due.length ? (
-          <p className="empty">{d.recurring.noDue}</p>
-        ) : (
+      {due.length > 0 && (
+        <section className="card space-y-3">
+          <h2>{d.recurring.dueNow} ({due.length})</h2>
           <ul className="divide-y divide-line">
             {due.map((r) => (
               <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
@@ -81,8 +79,8 @@ export default async function RecurringPage() {
               </li>
             ))}
           </ul>
-        )}
-      </section>
+        </section>
+      )}
 
       <div className="grid items-start gap-3 lg:grid-cols-[1.05fr_1.4fr]">
         <section className="card">

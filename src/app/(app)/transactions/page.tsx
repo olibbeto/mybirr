@@ -25,10 +25,7 @@ export default async function Transactions({ searchParams }: { searchParams: Pro
     <>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1>{d.tx.title}</h1>
-        <div className="flex gap-2">
-          <Link href="/quick-add" className="btn-soft">+ {d.common.quickAdd}</Link>
-          <a className="btn-soft" href={`/transactions/export?${query}`}>{d.tx.exportCsv}{query.size ? d.tx.filtered : ''}</a>
-        </div>
+        <a className="btn-soft" href={`/transactions/export?${query}`}>{d.tx.exportCsv}{query.size ? d.tx.filtered : ''}</a>
       </div>
       <details className="card">
         <summary className="cursor-pointer font-bold text-birr">{d.tx.addTx}</summary>
