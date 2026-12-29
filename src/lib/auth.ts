@@ -13,6 +13,7 @@ export type Profile = {
   preferred_currency: string;
   preferred_language: Locale;
   calendar_mode: CalendarMode;
+  default_daily_rate: number | null;
   onboarded_at: string | null;
 };
 

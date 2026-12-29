@@ -1,13 +1,26 @@
 'use client';
 import { useState } from 'react';
-import { saveTransaction } from '@/app/actions/data';
-import type { CalendarMode } from '@/lib/ethiopian';
-import { getDict, type Locale } from '@/lib/i18n';
+import { saveDailyWork, saveTransaction } from '@/app/actions/data';
+import { formatDisplayDate } from '@/lib/dates';
+import { gregorianToEthiopian, isoToJdn, jdnToIso, type CalendarMode } from '@/lib/ethiopian';
+import { fmt, getDict, type Locale } from '@/lib/i18n';
+import { formatMoney } from '@/lib/money';
 import type { ParsedSms } from '@/lib/sms-parser';
 import type { Account, Category, Tx } from '@/lib/transactions';
 import { ActionForm } from './ActionForm';
 import { DateField } from './DateField';
 import { SmsPastePanel } from './SmsPastePanel';
+
+function mondayOfWeek(iso: string): string {
+  const dt = new Date(iso + 'T00:00:00Z');
+  const dow = dt.getUTCDay(); // 0=Sun..6=Sat
+  const diff = dow === 0 ? -6 : 1 - dow;
+  return jdnToIso(isoToJdn(iso) + diff);
+}
+
+function addDaysIso(iso: string, days: number): string {
+  return jdnToIso(isoToJdn(iso) + days);
+}
 
 export function TransactionForm({
   accounts,
@@ -18,6 +31,7 @@ export function TransactionForm({
   locale = 'en',
   calendar = 'gregorian',
   expenseOnly = false,
+  defaultDailyRate = null,
 }: {
   accounts: Account[];
   categories: Category[];
@@ -27,10 +41,12 @@ export function TransactionForm({
   locale?: Locale;
   calendar?: CalendarMode;
   expenseOnly?: boolean;
+  defaultDailyRate?: number | null;
 }) {
   const d = getDict(locale);
   const open = accounts.filter((a) => !a.archived_at);
   const [type, setType] = useState<Tx['transaction_type']>(expenseOnly ? 'expense' : (tx?.transaction_type ?? 'expense'));
+  const [incomeMode, setIncomeMode] = useState<'regular' | 'daily'>('regular');
   const [description, setDescription] = useState(tx?.description ?? '');
   const [amount, setAmount] = useState(tx ? String(tx.amount) : '');
   const [fee, setFee] = useState(tx && Number(tx.fee) > 0 ? String(tx.fee) : '');
@@ -39,11 +55,22 @@ export function TransactionForm({
   const [destId, setDestId] = useState(tx?.destination_account_id ?? open[1]?.id ?? open[0]?.id ?? '');
   const [categoryId, setCategoryId] = useState(tx?.category_id ?? '');
 
+  // Daily work state
+  const dailyCat = categories.find((c) => c.category_type === 'income' && c.name.toLowerCase() === 'daily work');
+  const [dailyRate, setDailyRate] = useState(defaultDailyRate ? String(defaultDailyRate) : '500');
+  const [dailyDesc, setDailyDesc] = useState(d.tx.dailyDescDefault);
+  const [dailyCatId, setDailyCatId] = useState(dailyCat?.id ?? '');
+  const [weekMonday, setWeekMonday] = useState(() => mondayOfWeek(today));
+  const [selectedDays, setSelectedDays] = useState<string[]>([today]);
+
   const options = open.map((a) => <option key={a.id} value={a.id}>{a.account_name}</option>);
   if (!open.length) return <p className="empty">{d.tx.createAccountFirst}</p>;
 
   const handleSms = (parsed: ParsedSms, matchedAccountId?: string) => {
-    if (!expenseOnly && parsed.transaction_type) setType(parsed.transaction_type);
+    if (!expenseOnly && parsed.transaction_type) {
+      setType(parsed.transaction_type);
+      if (parsed.transaction_type === 'income') setIncomeMode('regular');
+    }
     if (parsed.amount) setAmount(parsed.amount);
     if (parsed.fee) setFee(parsed.fee);
     else if (parsed.transaction_type === 'income') setFee('');
@@ -60,6 +87,29 @@ export function TransactionForm({
     setDate(today);
     setCategoryId('');
   };
+
+  const incomePresets: Array<{ label: string; match: string[]; sampleDesc: string }> = [
+    { label: d.tx.presetSold, match: ['sold item', 'business'], sampleDesc: d.tx.presetSold },
+    { label: d.tx.presetFamily, match: ['family / parents', 'family', 'gift'], sampleDesc: d.tx.presetFamily },
+    { label: d.tx.presetGift, match: ['gift'], sampleDesc: d.tx.presetGift },
+    { label: d.tx.presetSalary, match: ['salary'], sampleDesc: d.tx.presetSalary },
+    { label: d.tx.presetBusiness, match: ['business'], sampleDesc: d.tx.presetBusiness },
+  ];
+
+  const applyPreset = (preset: typeof incomePresets[number]) => {
+    const incomeCats = categories.filter((c) => c.category_type === 'income');
+    const found = preset.match.map((m) => incomeCats.find((c) => c.name.toLowerCase() === m)).find(Boolean);
+    if (found) setCategoryId(found.id);
+    if (!description.trim()) setDescription(preset.sampleDesc);
+  };
+
+  const weekDates = Array.from({ length: 7 }, (_, i) => addDaysIso(weekMonday, i));
+  const toggleDay = (iso: string) => {
+    setSelectedDays((prev) => (prev.includes(iso) ? prev.filter((x) => x !== iso) : [...prev, iso].sort()));
+  };
+  const numericRate = Number(dailyRate.replace(/[,\s]/g, ''));
+  const validRate = Number.isFinite(numericRate) && numericRate > 0 ? numericRate : 0;
+  const totalDaily = selectedDays.length * validRate;
 
   const submitLabel = tx
     ? d.common.saveChanges
@@ -90,105 +140,248 @@ export function TransactionForm({
           ))}
         </div>
       )}
-      <ActionForm
-        action={saveTransaction}
-        submit={submitLabel}
-        workingLabel={d.common.working}
-        onSuccess={resetFields}
-      >
-        <input type="hidden" name="transaction_type" value={type} />
-        {tx && <input type="hidden" name="id" value={tx.id} />}
-        <label className="col-span-full">
-          {d.common.description}
-          <input
-            name="description"
-            required
-            maxLength={70}
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder={placeholder}
-          />
-        </label>
-        <label>
-          {d.common.amount} ({currency})
-          <input
-            name="amount"
-            inputMode="decimal"
-            required
-            autoFocus={expenseOnly}
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            placeholder="800"
-            className={expenseOnly ? 'text-lg! font-bold!' : ''}
-          />
-        </label>
-        {type !== 'income' ? (
-          <label>
-            {d.tx.feeLabel} ({currency}, {d.common.optional})
-            <input
-              name="fee"
-              inputMode="decimal"
-              value={fee}
-              onChange={(e) => setFee(e.target.value)}
-              placeholder="0.00"
-            />
-          </label>
-        ) : (
-          <DateField
-            name="transaction_date"
-            label={d.common.date}
-            calendar={calendar}
-            locale={locale}
-            value={date}
-            onChange={setDate}
-            required
-          />
-        )}
-        {type !== 'income' && (
-          <DateField
-            name="transaction_date"
-            label={d.common.date}
-            calendar={calendar}
-            locale={locale}
-            value={date}
-            onChange={setDate}
-            required
-            className="col-span-full"
-          />
-        )}
-        {type !== 'transfer' && (
-          <label>
-            {d.common.category}
-            <select
-              name="category_id"
-              required={type === 'expense'}
-              value={categoryId}
-              onChange={(e) => setCategoryId(e.target.value)}
-            >
-              <option value="">{type === 'expense' ? d.common.choose : d.common.none}</option>
-              {categories.filter((c) => c.category_type === type).map((c) => (
-                <option key={c.id} value={c.id}>{c.name}</option>
+
+      {!tx && type === 'income' && (
+        <div className="mb-3.5 grid grid-cols-2 gap-2" role="group" aria-label={d.types.income}>
+          <button
+            type="button"
+            aria-pressed={incomeMode === 'regular'}
+            onClick={() => setIncomeMode('regular')}
+            className={`px-3! py-2! text-xs! ${incomeMode === 'regular' ? 'btn' : 'btn-soft'}`}
+          >
+            {d.tx.incomeRegular}
+          </button>
+          <button
+            type="button"
+            aria-pressed={incomeMode === 'daily'}
+            onClick={() => setIncomeMode('daily')}
+            className={`px-3! py-2! text-xs! ${incomeMode === 'daily' ? 'btn' : 'btn-soft'}`}
+          >
+            {d.tx.incomeDailyWork}
+          </button>
+        </div>
+      )}
+
+      {!tx && type === 'income' && incomeMode === 'daily' ? (
+        <div className="space-y-3">
+          <ActionForm
+            action={saveDailyWork}
+            submit={fmt(d.tx.saveDailyWork, {
+              days: selectedDays.length,
+              dayWord: selectedDays.length === 1 ? d.tx.daySingular : d.tx.dayPlural,
+            })}
+            workingLabel={d.common.working}
+            onSuccess={() => setSelectedDays([])}
+          >
+            <label>
+              {fmt(d.tx.dailyRate, { cur: currency })}
+              <input
+                name="rate"
+                inputMode="decimal"
+                required
+                value={dailyRate}
+                onChange={(e) => setDailyRate(e.target.value)}
+                placeholder="500"
+              />
+            </label>
+            <label>
+              {d.common.account}
+              <select name="account_id" value={accountId} onChange={(e) => setAccountId(e.target.value)}>
+                {options}
+              </select>
+            </label>
+            <label>
+              {d.common.description}
+              <input
+                name="description"
+                required
+                maxLength={70}
+                value={dailyDesc}
+                onChange={(e) => setDailyDesc(e.target.value)}
+              />
+            </label>
+            <label>
+              {d.common.category}
+              <select name="category_id" value={dailyCatId} onChange={(e) => setDailyCatId(e.target.value)}>
+                <option value="">{d.common.none}</option>
+                {categories.filter((c) => c.category_type === 'income').map((c) => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
+              </select>
+            </label>
+
+            <div className="col-span-full space-y-2 rounded-xl border border-line bg-page/60 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-bold text-[#596579]">
+                  {d.tx.weekLabel}: {formatDisplayDate(weekMonday, calendar, locale)} – {formatDisplayDate(addDaysIso(weekMonday, 6), calendar, locale)}
+                </span>
+                <div className="flex gap-1.5">
+                  <button type="button" onClick={() => setWeekMonday(addDaysIso(weekMonday, -7))} className="btn-soft px-2.5! py-1! text-xs!">{d.tx.prevWeek}</button>
+                  <button type="button" onClick={() => setWeekMonday(mondayOfWeek(today))} className="btn-soft px-2.5! py-1! text-xs!">{d.tx.thisWeek}</button>
+                  <button type="button" onClick={() => setWeekMonday(addDaysIso(weekMonday, 7))} className="btn-soft px-2.5! py-1! text-xs!">{d.tx.nextWeek}</button>
+                </div>
+              </div>
+              <p className="hint">{d.tx.selectDaysHint}</p>
+              <div className="grid grid-cols-7 gap-1.5">
+                {weekDates.map((iso, idx) => {
+                  const active = selectedDays.includes(iso);
+                  const dayNum = calendar === 'ethiopian' ? gregorianToEthiopian(iso).day : Number(iso.slice(8, 10));
+                  return (
+                    <button
+                      key={iso}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => toggleDay(iso)}
+                      className={`flex cursor-pointer flex-col items-center rounded-xl border py-2 text-xs font-bold transition ${
+                        active
+                          ? 'border-birr bg-birr text-white shadow-[0_4px_12px_rgba(22,132,91,0.22)]'
+                          : 'border-[#dce2eb] bg-white text-ink hover:border-birr/60'
+                      }`}
+                    >
+                      <span>{d.tx.weekdaysShort[idx]}</span>
+                      <span className={`mt-0.5 text-[11px] tabular-nums ${active ? 'text-white/90' : 'text-muted'}`}>{dayNum}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              {selectedDays.map((iso) => (
+                <input key={iso} type="hidden" name="dates" value={iso} />
               ))}
-            </select>
-          </label>
-        )}
-        <label className={type === 'transfer' ? 'col-span-full' : ''}>
-          {type === 'transfer' ? d.common.fromAccount : d.common.account}
-          <select name="account_id" value={accountId} onChange={(e) => setAccountId(e.target.value)}>
-            {options}
-          </select>
-        </label>
-        {type === 'transfer' && (
-          <label className="col-span-full">
-            {d.common.toAccount}
-            <select name="destination_account_id" required value={destId} onChange={(e) => setDestId(e.target.value)}>
-              {options}
-            </select>
-          </label>
-        )}
-      </ActionForm>
-      {type === 'transfer' && <p className="hint mt-3">{d.tx.transferHint}</p>}
-      {type === 'expense' && <p className="hint mt-3">{d.tx.feeHint}</p>}
+              {selectedDays.length > 0 && validRate > 0 && (
+                <p className="pt-1 text-sm font-extrabold text-birr tabular-nums">
+                  {fmt(d.tx.dailySummary, {
+                    days: selectedDays.length,
+                    dayWord: selectedDays.length === 1 ? d.tx.daySingular : d.tx.dayPlural,
+                    rate: formatMoney(validRate, currency),
+                    total: formatMoney(totalDaily, currency),
+                  })}
+                </p>
+              )}
+              <p className="hint">{d.tx.dailyCreatesNote}</p>
+            </div>
+          </ActionForm>
+        </div>
+      ) : (
+        <>
+          {!tx && type === 'income' && (
+            <div className="mb-3 space-y-1.5">
+              <span className="block text-xs font-bold text-[#596579]">{d.tx.quickSources}</span>
+              <div className="flex flex-wrap gap-1.5">
+                {incomePresets.map((p) => (
+                  <button
+                    key={p.label}
+                    type="button"
+                    onClick={() => applyPreset(p)}
+                    className="cursor-pointer rounded-full border border-[#dce2eb] bg-page px-3 py-1 text-xs font-semibold text-ink hover:border-birr hover:text-birr"
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <ActionForm
+            action={saveTransaction}
+            submit={submitLabel}
+            workingLabel={d.common.working}
+            onSuccess={resetFields}
+          >
+            <input type="hidden" name="transaction_type" value={type} />
+            {tx && <input type="hidden" name="id" value={tx.id} />}
+            <label className="col-span-full">
+              {d.common.description}
+              <input
+                name="description"
+                required
+                maxLength={70}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder={placeholder}
+              />
+            </label>
+            <label>
+              {d.common.amount} ({currency})
+              <input
+                name="amount"
+                inputMode="decimal"
+                required
+                autoFocus={expenseOnly}
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                placeholder="800"
+                className={expenseOnly ? 'text-lg! font-bold!' : ''}
+              />
+            </label>
+            {type !== 'income' ? (
+              <label>
+                {d.tx.feeLabel} ({currency}, {d.common.optional})
+                <input
+                  name="fee"
+                  inputMode="decimal"
+                  value={fee}
+                  onChange={(e) => setFee(e.target.value)}
+                  placeholder="0.00"
+                />
+              </label>
+            ) : (
+              <DateField
+                name="transaction_date"
+                label={d.common.date}
+                calendar={calendar}
+                locale={locale}
+                value={date}
+                onChange={setDate}
+                required
+              />
+            )}
+            {type !== 'income' && (
+              <DateField
+                name="transaction_date"
+                label={d.common.date}
+                calendar={calendar}
+                locale={locale}
+                value={date}
+                onChange={setDate}
+                required
+                className="col-span-full"
+              />
+            )}
+            {type !== 'transfer' && (
+              <label>
+                {d.common.category}
+                <select
+                  name="category_id"
+                  required={type === 'expense'}
+                  value={categoryId}
+                  onChange={(e) => setCategoryId(e.target.value)}
+                >
+                  <option value="">{type === 'expense' ? d.common.choose : d.common.none}</option>
+                  {categories.filter((c) => c.category_type === type).map((c) => (
+                    <option key={c.id} value={c.id}>{c.name}</option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <label className={type === 'transfer' ? 'col-span-full' : ''}>
+              {type === 'transfer' ? d.common.fromAccount : d.common.account}
+              <select name="account_id" value={accountId} onChange={(e) => setAccountId(e.target.value)}>
+                {options}
+              </select>
+            </label>
+            {type === 'transfer' && (
+              <label className="col-span-full">
+                {d.common.toAccount}
+                <select name="destination_account_id" required value={destId} onChange={(e) => setDestId(e.target.value)}>
+                  {options}
+                </select>
+              </label>
+            )}
+          </ActionForm>
+          {type === 'transfer' && <p className="hint mt-3">{d.tx.transferHint}</p>}
+          {type === 'expense' && <p className="hint mt-3">{d.tx.feeHint}</p>}
+        </>
+      )}
     </div>
   );
 }

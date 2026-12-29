@@ -174,7 +174,7 @@ export default async function Dashboard() {
       <section className="grid items-start gap-3 lg:grid-cols-[1.05fr_1.5fr]">
         <div className="card">
           <h2 className="mb-3">{d.dashboard.addTransaction}</h2>
-          <TransactionForm accounts={lists.accounts} categories={lists.categories} today={today} currency={cur} locale={locale} calendar={calendar} />
+          <TransactionForm accounts={lists.accounts} categories={lists.categories} today={today} currency={cur} locale={locale} calendar={calendar} defaultDailyRate={profile.default_daily_rate} />
         </div>
         <div className="card">
           <div className="flex items-center justify-between">

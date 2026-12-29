@@ -33,7 +33,7 @@ export default async function Transactions({ searchParams }: { searchParams: Pro
       <details className="card">
         <summary className="cursor-pointer font-bold text-birr">{d.tx.addTx}</summary>
         <div className="mt-3 max-w-xl">
-          <TransactionForm accounts={lists.accounts} categories={lists.categories} today={todayISO()} currency={cur} locale={locale} calendar={calendar} />
+          <TransactionForm accounts={lists.accounts} categories={lists.categories} today={todayISO()} currency={cur} locale={locale} calendar={calendar} defaultDailyRate={profile.default_daily_rate} />
         </div>
       </details>
       <form key={query.toString()} className="card grid grid-cols-2 gap-3 md:grid-cols-4">

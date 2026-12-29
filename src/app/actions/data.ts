@@ -71,6 +71,30 @@ export async function saveTransaction(_: State, fd: FormData): Promise<State> {
   return state;
 }
 
+export async function saveDailyWork(_: State, fd: FormData): Promise<State> {
+  const { supabase } = await requireUser();
+  const rate = parseAmount(fd.get('rate'));
+  const accountId = text(fd, 'account_id');
+  const categoryId = text(fd, 'category_id') || null;
+  const description = text(fd, 'description') || 'Daily work';
+  const rawDates = fd.getAll('dates').map((v) => String(v).trim()).filter(isDate);
+  const dates = Array.from(new Set(rawDates)).sort();
+
+  if (!accountId) return { error: 'Choose an account.' };
+  if (!rate) return { error: 'Enter a daily rate greater than zero.' };
+  if (!dates.length) return { error: 'Tap at least one worked day.' };
+  if (dates.length > 14) return { error: 'Select up to 14 days at a time.' };
+
+  const { data: count, error } = await supabase.rpc('log_daily_work', {
+    p_account: accountId,
+    p_category: categoryId,
+    p_description: description,
+    p_rate: rate,
+    p_dates: dates,
+  });
+  return done(error, `Recorded ${count ?? dates.length} worked ${(count ?? dates.length) === 1 ? 'day' : 'days'}.`);
+}
+
 export async function deleteTransaction(_: State, fd: FormData): Promise<State> {
   const { supabase } = await requireUser();
   const { error } = await supabase.from('transactions').delete().eq('id', text(fd, 'id')).select('id').single();
