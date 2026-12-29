@@ -13,7 +13,7 @@ export type BudgetMethodId =
   | 'envelope'
   | 'custom';
 
-export type PeriodType = 'monthly' | 'weekly' | 'custom';
+export type PeriodType = 'daily' | 'weekly' | 'monthly' | 'custom';
 
 export type BudgetPlan = {
   method: BudgetPlanMethodId;

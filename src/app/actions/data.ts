@@ -256,7 +256,7 @@ export async function saveBudgetPlan(_: State, fd: FormData): Promise<State> {
 
   const validMethods = ['50_30_20', '70_20_10', '80_20', '60_30_10', 'pay_yourself_first', 'zero_based', 'envelope', 'custom'];
   if (!validMethods.includes(method)) return { error: 'Choose a valid budgeting method.' };
-  if (!['monthly', 'weekly', 'custom'].includes(periodType)) return { error: 'Choose a valid budget period.' };
+  if (!['daily', 'monthly', 'weekly', 'custom'].includes(periodType)) return { error: 'Choose a valid budget period.' };
   if (expected === null) return { error: 'Enter expected income as zero or a positive number.' };
   if ([needs, wants, savings, debt].some((n) => !Number.isFinite(n) || n < 0 || n > 100) || needs + wants + savings + debt > 100.01) {
     return { error: 'Percentages must be between 0 and 100 and total at most 100%.' };

@@ -54,6 +54,10 @@ const DEFAULT_PLAN: BudgetPlan = {
 };
 
 function computePeriodRange(plan: BudgetPlan, today: string, calendar: 'gregorian' | 'ethiopian') {
+  if (plan.period_type === 'daily') {
+    const prevDay = jdnToIso(isoToJdn(today) - 1);
+    return { from: today, to: today, prevFrom: prevDay, prevTo: prevDay, scale: 1 / 30, ethLabel: null as string | null };
+  }
   if (plan.period_type === 'weekly') {
     const dt = new Date(today + 'T00:00:00Z');
     const dow = dt.getUTCDay();
@@ -229,6 +233,7 @@ export default async function Budgets() {
         locale={locale}
         calendar={calendar}
         today={today}
+        defaultDailyRate={profile.default_daily_rate}
       />
 
       {/* Money Insights & Spending Breakdown */}

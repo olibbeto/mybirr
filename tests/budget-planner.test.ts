@@ -107,4 +107,23 @@ describe('budget-planner', () => {
       { category_id: 'w1', name: 'Entertainment', amount: 6000 },
     ]);
   });
+
+  it('calculates daily-rate budget split (e.g. 500 ETB/day)', () => {
+    const dailySnap: FinancialSnapshot = {
+      ...baseSnap,
+      periodIncome: 500,
+      expectedIncome: 0,
+      periodExpense: 200,
+      recurringObligations: 150,
+      allocatedTotal: 400,
+    };
+    const alloc = calculatePlanAllocations(
+      { needs_pct: 50, wants_pct: 30, savings_pct: 20, debt_pct: 0, expected_income: 0 },
+      dailySnap,
+    );
+    expect(alloc.needsAmount).toBe(250);
+    expect(alloc.wantsAmount).toBe(150);
+    expect(alloc.savingsAmount).toBe(100);
+    expect(alloc.actualSavingsEstimate).toBe(300);
+  });
 });

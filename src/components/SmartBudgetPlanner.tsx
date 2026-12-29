@@ -28,6 +28,7 @@ export function SmartBudgetPlanner({
   locale,
   calendar,
   today,
+  defaultDailyRate = null,
 }: {
   initialPlan: BudgetPlan;
   recommendedMethod: BudgetMethodId;
@@ -38,6 +39,7 @@ export function SmartBudgetPlanner({
   locale: Locale;
   calendar: CalendarMode;
   today: string;
+  defaultDailyRate?: number | null;
 }) {
   const d = getDict(locale);
   const [method, setMethod] = useState<BudgetMethodId>(initialPlan.method);
@@ -45,6 +47,8 @@ export function SmartBudgetPlanner({
   const [customStart, setCustomStart] = useState(initialPlan.custom_start ?? today);
   const [customEnd, setCustomEnd] = useState(initialPlan.custom_end ?? today);
   const [expectedIncome, setExpectedIncome] = useState(String(initialPlan.expected_income || 0));
+  const [estRate, setEstRate] = useState(defaultDailyRate ? String(defaultDailyRate) : '500');
+  const [estDays, setEstDays] = useState(initialPlan.period_type === 'daily' ? '1' : initialPlan.period_type === 'weekly' ? '3' : '12');
   const [needsPct, setNeedsPct] = useState(initialPlan.needs_pct);
   const [wantsPct, setWantsPct] = useState(initialPlan.wants_pct);
   const [savingsPct, setSavingsPct] = useState(initialPlan.savings_pct);
@@ -102,21 +106,26 @@ export function SmartBudgetPlanner({
           <p className="hint">{d.budgets.plannerSubtitle}</p>
         </div>
         <div className="flex flex-wrap gap-1.5" role="group" aria-label={d.budgets.periodTitle}>
-          {(['monthly', 'weekly', 'custom'] as const).map((p) => (
+          {(['daily', 'weekly', 'monthly', 'custom'] as const).map((p) => (
             <button
               key={p}
               type="button"
               aria-pressed={periodType === p}
-              onClick={() => setPeriodType(p)}
+              onClick={() => {
+                setPeriodType(p);
+                if (p === 'daily') setEstDays('1');
+                else if (p === 'weekly') setEstDays('3');
+                else if (p === 'monthly') setEstDays('12');
+              }}
               className={`px-3! py-1.5! text-xs! ${periodType === p ? 'btn' : 'btn-soft'}`}
             >
-              {p === 'monthly' ? d.budgets.periodMonthly : p === 'weekly' ? d.budgets.periodWeekly : d.budgets.periodCustom}
+              {p === 'daily' ? d.budgets.periodDaily : p === 'weekly' ? d.budgets.periodWeekly : p === 'monthly' ? d.budgets.periodMonthly : d.budgets.periodCustom}
             </button>
           ))}
         </div>
       </div>
 
-      {/* Period custom dates + expected income */}
+      {/* Period custom dates + expected income + daily-rate estimator */}
       <div className="grid gap-3 sm:grid-cols-3">
         <label>
           {fmt(d.budgets.expectedIncomeLabel, { cur: currency })}
@@ -134,6 +143,36 @@ export function SmartBudgetPlanner({
           </>
         )}
       </div>
+
+      <details className="rounded-xl border border-line bg-page/50 px-3.5 py-2.5">
+        <summary className="cursor-pointer text-xs font-bold text-birr">{d.budgets.dailyEstimatorToggle}</summary>
+        <div className="mt-2.5 grid items-end gap-2.5 sm:grid-cols-[1fr_1fr_auto]">
+          <label>
+            {fmt(d.budgets.dailyRateShort, { cur: currency })}
+            <input inputMode="decimal" value={estRate} onChange={(e) => setEstRate(e.target.value)} placeholder="500" />
+          </label>
+          <label>
+            {d.budgets.dailyWorkdaysShort}
+            <input type="number" min={0} max={31} value={estDays} onChange={(e) => setEstDays(e.target.value)} />
+          </label>
+          <button
+            type="button"
+            className="btn-soft text-xs!"
+            onClick={() => {
+              const r = Math.max(0, Number(estRate.replace(/[,\s]/g, '')) || 0);
+              const days = Math.max(0, Number(estDays) || 0);
+              setExpectedIncome(String(Math.round(r * days * 100) / 100));
+            }}
+          >
+            {fmt(d.budgets.applyDailyEstimate, {
+              total: formatMoney(
+                Math.round((Math.max(0, Number(estRate.replace(/[,\s]/g, '')) || 0)) * (Math.max(0, Number(estDays) || 0)) * 100) / 100,
+                currency,
+              ),
+            })}
+          </button>
+        </div>
+      </details>
 
       {/* Recommended banner */}
       <div className="rounded-xl border border-birr/30 bg-[#f2fbf7] p-3 text-sm">
