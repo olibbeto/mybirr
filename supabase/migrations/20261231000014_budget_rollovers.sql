@@ -1,5 +1,13 @@
 -- Leftover Needs + Wants budget rollover to a Savings Goal (once per month, enforced in PostgreSQL).
 
+do $$
+begin
+  alter table public.savings_goals
+    add constraint savings_goals_id_user_unique unique (id, user_id);
+exception
+  when duplicate_object then null;
+end $$;
+
 create table public.budget_rollovers (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null default auth.uid() references public.profiles(id) on delete cascade,
