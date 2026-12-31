@@ -106,7 +106,19 @@ set local role anon;
 select pg_temp.fails('select * from public.accounts', 'anonymous has no access to accounts');
 select pg_temp.fails('select * from public.loans', 'anonymous has no access to loans');
 select pg_temp.fails('select * from public.recurring_transactions', 'anonymous has no access to recurring');
+select pg_temp.fails('select * from public.expense_presets', 'anonymous has no access to expense_presets');
 select pg_temp.fails('select public.delete_my_account()', 'anonymous cannot delete accounts');
+
+-- 6b. Two-user isolation for expense_presets
+set local role authenticated;
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+insert into public.expense_presets (name, amount) values ('A Taxi', 50);
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+select pg_temp.ok((select count(*) from public.expense_presets where name = 'A Taxi') = 0, 'B cannot see A''s expense presets');
+update public.expense_presets set name = 'hacked' where name = 'A Taxi';
+delete from public.expense_presets where name = 'A Taxi';
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+select pg_temp.ok((select count(*) from public.expense_presets where name = 'A Taxi') = 1, 'B cannot update or delete A''s expense presets');
 
 -- 7. Self-service account deletion removes all user data and leaves user B untouched
 set local role authenticated;

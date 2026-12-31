@@ -67,6 +67,15 @@ export type LoanRepayment = {
   note: string;
   created_at: string;
 };
+export type ExpensePreset = {
+  id: string;
+  name: string;
+  account_id: string | null;
+  category_id: string | null;
+  amount: number | null;
+  sort_order: number;
+};
+
 export type Filters = { q?: string; type?: string; category?: string; account?: string; from?: string; to?: string };
 
 export const ACCOUNT_TYPES: Record<string, string> = { bank: 'Bank', mobile_money: 'Mobile money', cash: 'Cash', other: 'Other' };
@@ -91,4 +100,14 @@ export async function loadLists(db: SupabaseClient) {
   ]);
   if (a.error || c.error) throw new Error('Could not load your accounts and categories.');
   return { accounts: a.data as Account[], categories: c.data as Category[] };
+}
+
+export async function loadExpensePresets(db: SupabaseClient): Promise<ExpensePreset[]> {
+  const { data, error } = await db
+    .from('expense_presets')
+    .select('id,name,account_id,category_id,amount,sort_order')
+    .order('sort_order')
+    .order('created_at');
+  if (error || !Array.isArray(data)) return [];
+  return data as ExpensePreset[];
 }

@@ -391,6 +391,36 @@ export async function deleteGoal(_: State, fd: FormData): Promise<State> {
   return done(error, 'Goal deleted.');
 }
 
+export async function saveExpensePreset(_: State, fd: FormData): Promise<State> {
+  const { supabase } = await requireUser();
+  const id = text(fd, 'id');
+  const name = text(fd, 'name');
+  const accountId = text(fd, 'account_id') || null;
+  const categoryId = text(fd, 'category_id') || null;
+  const rawAmount = text(fd, 'amount');
+  const amount = rawAmount ? parseAmount(rawAmount) : null;
+  if (!name || name.length > 40) return { error: 'Enter a preset name (1–40 characters).' };
+  if (rawAmount && !amount) return { error: 'Enter a valid amount greater than zero, or leave it blank.' };
+  const row = {
+    name,
+    account_id: accountId,
+    category_id: categoryId,
+    amount,
+  };
+  const { error } = id
+    ? await supabase.from('expense_presets').update(row).eq('id', id).select('id').single()
+    : await supabase.from('expense_presets').insert(row);
+  return done(error, 'Preset saved.');
+}
+
+export async function deleteExpensePreset(_: State, fd: FormData): Promise<State> {
+  const { supabase } = await requireUser();
+  const id = text(fd, 'id');
+  if (!id) return { error: 'Preset not found.' };
+  const { error } = await supabase.from('expense_presets').delete().eq('id', id);
+  return done(error, 'Preset deleted.');
+}
+
 export async function saveProfile(_: State, fd: FormData): Promise<State> {
   const { supabase, userId, profile } = await requireUser();
   const currency = text(fd, 'preferred_currency');

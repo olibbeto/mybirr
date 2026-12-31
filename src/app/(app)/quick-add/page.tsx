@@ -3,14 +3,14 @@ import { TransactionForm } from '@/components/TransactionForm';
 import { requireUser } from '@/lib/auth';
 import { todayISO } from '@/lib/dates';
 import { getDict } from '@/lib/i18n';
-import { loadLists } from '@/lib/transactions';
+import { loadExpensePresets, loadLists } from '@/lib/transactions';
 
 export const metadata = { title: 'Quick add expense' };
 
 export default async function QuickAddPage() {
   const { supabase, profile, locale, calendar } = await requireUser();
   const d = getDict(locale);
-  const lists = await loadLists(supabase);
+  const [lists, presets] = await Promise.all([loadLists(supabase), loadExpensePresets(supabase)]);
 
   return (
     <div className="mx-auto max-w-md space-y-4">
@@ -30,6 +30,7 @@ export default async function QuickAddPage() {
           locale={locale}
           calendar={calendar}
           expenseOnly
+          presets={presets}
         />
       </div>
     </div>
