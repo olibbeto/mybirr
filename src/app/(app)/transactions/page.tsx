@@ -3,23 +3,67 @@ import { DateField } from '@/components/DateField';
 import { TransactionForm } from '@/components/TransactionForm';
 import { TxList } from '@/components/TxList';
 import { requireUser } from '@/lib/auth';
-import { todayISO } from '@/lib/dates';
+import { monthEnd, monthStart, todayISO } from '@/lib/dates';
+import { ethPeriodBounds, isoToJdn, jdnToIso } from '@/lib/ethiopian';
 import { fmt, getDict } from '@/lib/i18n';
 import { filteredTransactions, loadLists, type Filters, type Tx } from '@/lib/transactions';
 
 export const metadata = { title: 'Transactions' };
 const SIZE = 25;
 
+function mondayOfWeek(iso: string): string {
+  const dow = new Date(iso + 'T00:00:00Z').getUTCDay();
+  return jdnToIso(isoToJdn(iso) + (dow === 0 ? -6 : 1 - dow));
+}
+
 export default async function Transactions({ searchParams }: { searchParams: Promise<Filters & { page?: string }> }) {
   const { page: rawPage, ...filters } = await searchParams;
   const { supabase, profile, locale, calendar } = await requireUser();
   const d = getDict(locale);
+  const today = todayISO();
+  const weekFrom = mondayOfWeek(today);
+  const monthBounds = calendar === 'ethiopian'
+    ? { start: ethPeriodBounds(today).start, end: ethPeriodBounds(today).end }
+    : { start: monthStart(today), end: monthEnd(today) };
+
   const page = Math.max(1, Math.floor(Number(rawPage)) || 1);
-  const [lists, result] = await Promise.all([loadLists(supabase), filteredTransactions(supabase, filters).range((page - 1) * SIZE, page * SIZE - 1)]);
+  const [lists, budgetsRes] = await Promise.all([
+    loadLists(supabase),
+    filters.unbudgeted === '1'
+      ? supabase.from('budgets').select('category_id').lte('start_date', monthBounds.end)
+      : Promise.resolve({ data: [] as Array<{ category_id: string }> }),
+  ]);
+  const budgetedIds = Array.from(new Set((budgetsRes.data ?? []).map((b) => b.category_id)));
+  const result = await filteredTransactions(supabase, filters, budgetedIds).range((page - 1) * SIZE, page * SIZE - 1);
   if (result.error && result.error.code !== 'PGRST103') throw new Error('Could not load transactions.');
   const query = new URLSearchParams(Object.entries(filters).filter(([, v]) => v) as [string, string][]);
   const link = (n: number) => { const q = new URLSearchParams(query); q.set('page', String(n)); return `/transactions?${q}`; };
   const cur = profile.preferred_currency;
+
+  const rangeHref = (from: string, to: string, active: boolean) => {
+    const q = new URLSearchParams(query);
+    if (active) {
+      q.delete('from');
+      q.delete('to');
+    } else {
+      q.set('from', from);
+      q.set('to', to);
+    }
+    q.delete('page');
+    return `/transactions${q.size ? `?${q}` : ''}`;
+  };
+  const toggleUnbudgetedHref = () => {
+    const q = new URLSearchParams(query);
+    if (filters.unbudgeted === '1') q.delete('unbudgeted');
+    else q.set('unbudgeted', '1');
+    q.delete('page');
+    return `/transactions${q.size ? `?${q}` : ''}`;
+  };
+
+  const todayActive = filters.from === today && filters.to === today;
+  const weekActive = filters.from === weekFrom && filters.to === today;
+  const monthActive = filters.from === monthBounds.start && filters.to === today;
+  const unbudgetedActive = filters.unbudgeted === '1';
 
   return (
     <>
@@ -30,10 +74,25 @@ export default async function Transactions({ searchParams }: { searchParams: Pro
       <details className="card">
         <summary className="cursor-pointer font-bold text-birr">{d.tx.addTx}</summary>
         <div className="mt-3 max-w-xl">
-          <TransactionForm accounts={lists.accounts} categories={lists.categories} today={todayISO()} currency={cur} locale={locale} calendar={calendar} defaultDailyRate={profile.default_daily_rate} />
+          <TransactionForm accounts={lists.accounts} categories={lists.categories} today={today} currency={cur} locale={locale} calendar={calendar} defaultDailyRate={profile.default_daily_rate} />
         </div>
       </details>
+      <div className="flex flex-wrap gap-2" role="group" aria-label={d.common.filter}>
+        <Link href={rangeHref(today, today, todayActive)} className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${todayActive ? 'bg-birr text-white' : 'border border-line bg-white text-ink hover:border-birr/60'}`}>
+          {d.tx.chipToday}
+        </Link>
+        <Link href={rangeHref(weekFrom, today, weekActive)} className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${weekActive ? 'bg-birr text-white' : 'border border-line bg-white text-ink hover:border-birr/60'}`}>
+          {d.tx.chipWeek}
+        </Link>
+        <Link href={rangeHref(monthBounds.start, today, monthActive)} className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${monthActive ? 'bg-birr text-white' : 'border border-line bg-white text-ink hover:border-birr/60'}`}>
+          {d.tx.chipMonth}
+        </Link>
+        <Link href={toggleUnbudgetedHref()} className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${unbudgetedActive ? 'bg-birr text-white' : 'border border-line bg-white text-ink hover:border-birr/60'}`}>
+          {d.tx.chipUnbudgeted}
+        </Link>
+      </div>
       <form key={query.toString()} className="card grid grid-cols-2 gap-3 md:grid-cols-4">
+        {filters.unbudgeted === '1' && <input type="hidden" name="unbudgeted" value="1" />}
         <label className="col-span-2">{d.common.search}<input name="q" defaultValue={filters.q} placeholder={d.tx.descSearchPlaceholder} /></label>
         <label>{d.common.type}
           <select name="type" defaultValue={filters.type}>
