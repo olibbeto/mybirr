@@ -123,7 +123,17 @@ export function SmartBudgetPlanner({
     <section className="card space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-bold uppercase tracking-wide text-birr">{d.budgets.activePlanLabel}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-xs font-bold uppercase tracking-wide text-birr">{d.budgets.activePlanLabel}</p>
+            <button
+              type="button"
+              aria-expanded={showMethods}
+              onClick={() => setShowMethods((v) => !v)}
+              className="cursor-pointer rounded-full border border-birr/35 bg-birr-soft/60 px-2.5 py-0.5 text-xs font-bold text-birr hover:bg-birr-soft"
+            >
+              {showMethods ? `${d.budgets.hidePlans} ▴` : `${d.budgets.changePlan} ▾`}
+            </button>
+          </div>
           <h2>{d.budgets.methods[method].name}</h2>
           <p className="hint">{d.budgets.methods[method].summary}</p>
         </div>
@@ -146,14 +156,6 @@ export function SmartBudgetPlanner({
               </button>
             ))}
           </div>
-          <button
-            type="button"
-            aria-expanded={showMethods}
-            onClick={() => setShowMethods((v) => !v)}
-            className="btn-soft px-3! py-1.5! text-xs!"
-          >
-            {showMethods ? d.budgets.hidePlans : d.budgets.changePlan}
-          </button>
         </div>
       </div>
 

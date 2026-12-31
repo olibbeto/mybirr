@@ -109,8 +109,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
   const soonRecurringLimit = jdnToIso(isoToJdn(today) + 3);
   const soonLoanLimit = jdnToIso(isoToJdn(today) + 7);
+  const yesterday = jdnToIso(isoToJdn(today) - 1);
 
-  const [lists, totals, periodRes, recent, dueRes, dueLoansRes, nwRes] = await Promise.all([
+  const [lists, totals, periodRes, todayRes, dailyRes, recent, dueRes, dueLoansRes, nwRes] = await Promise.all([
     loadLists(supabase),
     (calendar === 'ethiopian'
       ? supabase.rpc('eth_dashboard_totals', { p_date: today })
@@ -122,6 +123,16 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       p_prev_from: ctx.prevStart,
       p_prev_to: ctx.prevEnd,
     }).single(),
+    supabase.rpc('period_totals', {
+      p_from: today,
+      p_to: today,
+      p_prev_from: yesterday,
+      p_prev_to: yesterday,
+    }).single(),
+    supabase.rpc('daily_spending', {
+      p_from: ctx.start,
+      p_to: ctx.end,
+    }),
     filteredTransactions(supabase, {}).limit(6),
     supabase.from('recurring_transactions').select('*').eq('active', true).lte('next_due_date', soonRecurringLimit).order('next_due_date'),
     supabase.from('loan_balances').select('*').neq('status', 'paid').not('due_date', 'is', null).lte('due_date', soonLoanLimit).order('due_date'),
@@ -131,6 +142,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
   const t = totals.data as Record<'total_balance' | 'income' | 'expense' | 'month_income' | 'month_expense', number>;
   const pt = periodRes.data as { income: number; expense: number; prev_income: number; prev_expense: number };
+  const todayExp = (todayRes.data as { expense: number } | null)?.expense ?? 0;
+  const dailyRows = (!dailyRes.error && Array.isArray(dailyRes.data) ? dailyRes.data : []) as Array<{ day: string; total: number }>;
   const nw = (nwRes.data ?? {
     available_balance: t.total_balance,
     owed_to_me: 0,
@@ -153,7 +166,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     [
       ctx.isCurrent ? d.dashboard.thisMonthSpent : fmt(d.dashboard.spendingForMonth, { month: ctx.label }),
       pt.expense,
-      `${fmt(d.dashboard.monthIncomeNote, { amount: formatMoney(pt.income, cur) })} · ${compareNote}`,
+      `${ctx.isCurrent ? `${fmt(d.dashboard.todaySpent, { amount: formatMoney(todayExp, cur) })} · ` : ''}${fmt(d.dashboard.monthIncomeNote, { amount: formatMoney(pt.income, cur) })} · ${compareNote}`,
       '',
       true,
     ],
@@ -316,6 +329,31 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       <Suspense fallback={<ChartsSkeleton />}>
         <DashboardCharts periodStart={ctx.start} periodEnd={ctx.end} cur={cur} locale={locale} calendar={calendar} />
       </Suspense>
+
+      {dailyRows.length > 0 && (() => {
+        const maxDay = Math.max(1, ...dailyRows.map((r) => Number(r.total)));
+        return (
+          <section className="card">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <h2>{d.dashboard.dailySpendingTitle}</h2>
+              <span className="hint">{ctx.label}</span>
+            </div>
+            <ul className="space-y-2.5">
+              {dailyRows.map((r) => (
+                <li key={r.day}>
+                  <div className="mb-1 flex justify-between gap-2 text-sm">
+                    <span className="font-semibold">{formatDisplayDate(r.day, calendar, locale)}</span>
+                    <span className="amt font-bold tabular-nums text-spend">{formatMoney(r.total, cur)}</span>
+                  </div>
+                  <div className="bar">
+                    <div className="h-full bg-spend" style={{ width: `${(Number(r.total) / maxDay) * 100}%` }} />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      })()}
     </>
   );
 }

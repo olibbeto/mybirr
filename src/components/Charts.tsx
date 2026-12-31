@@ -47,20 +47,34 @@ export function IncomeExpense({
   calendar?: CalendarMode;
 }) {
   const d = getDict(locale);
+  const hasAny = months.some((m) => Number(m.income) > 0 || Number(m.expense) > 0);
+  if (!hasAny) return <p className="empty">{d.reports.noSpending}</p>;
   const max = Math.max(1, ...months.flatMap((m) => [Number(m.income), Number(m.expense)]));
   return (
     <div className="mt-4">
       <div className="overflow-x-auto pb-1">
-        <div className={months.length > 6 ? 'min-w-[580px]' : ''}>
-          <div className="flex h-40 items-end gap-2" aria-hidden="true">
-            {months.map((m) => (
-              <div key={m.month} className="flex h-full flex-1 items-end justify-center gap-1">
-                <div className="w-1/3 rounded-t bg-birr" style={{ height: `${(Number(m.income) / max) * 100}%` }} title={`${d.reports.income} ${formatMoney(m.income, currency)}`} />
-                <div className="w-1/3 rounded-t bg-spend" style={{ height: `${(Number(m.expense) / max) * 100}%` }} title={`${d.reports.expenses} ${formatMoney(m.expense, currency)}`} />
-              </div>
-            ))}
+        <div className={months.length > 6 ? 'min-w-[440px] sm:min-w-0' : ''}>
+          <div className="flex h-40 items-end gap-1.5" aria-hidden="true">
+            {months.map((m) => {
+              const inc = Number(m.income);
+              const exp = Number(m.expense);
+              return (
+                <div key={m.month} className="flex h-full flex-1 items-end justify-center gap-0.5">
+                  <div
+                    className={`w-2/5 rounded-t bg-birr ${inc > 0 ? 'min-h-[3px]' : ''}`}
+                    style={{ height: `${(inc / max) * 100}%` }}
+                    title={`${d.reports.income} ${formatMoney(m.income, currency)}`}
+                  />
+                  <div
+                    className={`w-2/5 rounded-t bg-spend ${exp > 0 ? 'min-h-[3px]' : ''}`}
+                    style={{ height: `${(exp / max) * 100}%` }}
+                    title={`${d.reports.expenses} ${formatMoney(m.expense, currency)}`}
+                  />
+                </div>
+              );
+            })}
           </div>
-          <div className="mt-1.5 flex gap-2 text-center text-[11px] text-muted">
+          <div className="mt-1.5 flex gap-1.5 text-center text-[10px] text-muted sm:text-[11px]">
             {months.map((m) => (
               <span key={m.month} className="flex-1 whitespace-nowrap">
                 {formatChartMonth(m, calendar, locale)}
