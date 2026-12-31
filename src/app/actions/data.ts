@@ -421,6 +421,28 @@ export async function deleteExpensePreset(_: State, fd: FormData): Promise<State
   return done(error, 'Preset deleted.');
 }
 
+export async function rolloverBudgetToGoal(_: State, fd: FormData): Promise<State> {
+  const { supabase } = await requireUser();
+  const periodKey = text(fd, 'period_key');
+  const from = text(fd, 'from_date');
+  const to = text(fd, 'to_date');
+  const goalId = text(fd, 'goal_id');
+  const amount = parseAmount(fd.get('amount'));
+  if (!periodKey || !isDate(from) || !isDate(to) || !goalId) {
+    return { error: 'Choose a goal and valid month.' };
+  }
+  if (!amount) return { error: 'Enter an amount greater than zero.' };
+  const { error } = await supabase.rpc('rollover_budget_to_goal', {
+    p_period_key: periodKey,
+    p_from: from,
+    p_to: to,
+    p_today: todayISO(),
+    p_goal: goalId,
+    p_amount: amount,
+  });
+  return done(error, 'Leftover budget added to goal.');
+}
+
 export async function saveProfile(_: State, fd: FormData): Promise<State> {
   const { supabase, userId, profile } = await requireUser();
   const currency = text(fd, 'preferred_currency');
