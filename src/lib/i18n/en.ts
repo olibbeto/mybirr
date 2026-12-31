@@ -548,6 +548,10 @@ export const en = {
     closingBalance: 'Closing balance',
     ethNote: 'Ethiopian months shown; Pagume days are counted with Nehase.',
     transferFees: 'Transfer fees',
+    monthlyStatement: 'Monthly statement (PDF)',
+    statementTitle: '{month} statement',
+    printPdf: 'Print / Save as PDF',
+    expensesAndFees: 'Expenses & fees',
   },
   settings: {
     title: 'Settings',

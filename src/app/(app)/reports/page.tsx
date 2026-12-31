@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { BalanceTrend, Breakdown, IncomeExpense, type Month } from '@/components/Charts';
 import { DateField } from '@/components/DateField';
 import { requireUser } from '@/lib/auth';
@@ -31,9 +32,15 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
 
   return (
     <>
-      <div>
-        <h1>{d.reports.title}</h1>
-        {currentEth && <p className="hint">{d.reports.ethNote}</p>}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h1>{d.reports.title}</h1>
+          {currentEth && <p className="hint">{d.reports.ethNote}</p>}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Link href={`/reports/statement?month=${today}`} className="btn-soft">{d.reports.monthlyStatement}</Link>
+          <a href="/transactions/export" className="btn-soft">{d.tx.exportCsv}</a>
+        </div>
       </div>
       <div className="grid gap-3 lg:grid-cols-2">
         <div className="card">

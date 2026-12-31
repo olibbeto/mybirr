@@ -550,6 +550,10 @@ export const am: Dict = {
     closingBalance: 'መዝጊያ ቀሪ',
     ethNote: 'የኢትዮጵያ ወራት ታይተዋል፤ ጳጉሜ ከነሐሴ ጋር ተቆጥሯል።',
     transferFees: 'የዝውውር ክፍያዎች',
+    monthlyStatement: 'ወርሃዊ መግለጫ (PDF)',
+    statementTitle: 'የ{month} መግለጫ',
+    printPdf: 'አትም / እንደ PDF አስቀምጥ',
+    expensesAndFees: 'ወጪዎችና ክፍያዎች',
   },
   settings: {
     title: 'ቅንብሮች',

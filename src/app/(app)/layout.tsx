@@ -19,7 +19,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const userLabel = profile.full_name || profile.email;
   return (
     <>
-      <header className="bg-navy text-white shadow-[0_2px_12px_rgba(16,24,39,0.18)]">
+      <header className="bg-navy text-white shadow-[0_2px_12px_rgba(16,24,39,0.18)] print:hidden">
         <div className="mx-auto flex max-w-[1120px] items-center justify-between gap-4 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-3.5 sm:px-5 md:pt-4 md:pb-3.5">
           <div className="flex min-w-0 items-center gap-3">
             <MobileNavDrawer locale={locale} userLabel={userLabel} />
@@ -51,7 +51,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       <OfflineBanner locale={locale} />
       <main className="mx-auto max-w-[1120px] space-y-5 px-3 pt-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:px-[18px] md:pb-12">{children}</main>
       <FloatingQuickAdd locale={locale} />
-      <footer className="px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-center text-[11px] text-muted">{d.footerNote}</footer>
+      <footer className="px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-center text-[11px] text-muted print:hidden">{d.footerNote}</footer>
     </>
   );
 }
