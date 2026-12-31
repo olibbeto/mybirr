@@ -66,19 +66,21 @@ export function TransactionForm({
   const [weekMonday, setWeekMonday] = useState(() => mondayOfWeek(today));
   const [selectedDays, setSelectedDays] = useState<string[]>([today]);
 
+  const [customCategory, setCustomCategory] = useState('');
   const amountInputRef = useRef<HTMLInputElement>(null);
   const [suggestedTransferDest, setSuggestedTransferDest] = useState<{ id: string; name: string } | null>(null);
   const options = open.map((a) => <option key={a.id} value={a.id}>{a.account_name}</option>);
   if (!open.length) return <p className="empty">{d.tx.createAccountFirst}</p>;
 
-  const handlePresetApply = (preset: { name: string; account_id: string; category_id: string; amount: string }) => {
+  const handlePresetApply = (preset: { name: string; account_id: string; category_id: string; amount: string; fee: string }) => {
     setType('expense');
     setDate(today);
     setDescription(preset.name);
     setAccountId(preset.account_id);
     setCategoryId(preset.category_id);
+    setCustomCategory('');
     setAmount(preset.amount);
-    setFee('');
+    setFee(preset.fee);
     if (!preset.amount) {
       requestAnimationFrame(() => amountInputRef.current?.focus());
     }
@@ -419,20 +421,34 @@ export function TransactionForm({
               />
             )}
             {type !== 'transfer' && (
-              <label>
-                {d.common.category}
-                <select
-                  name="category_id"
-                  required={type === 'expense'}
-                  value={categoryId}
-                  onChange={(e) => setCategoryId(e.target.value)}
-                >
-                  <option value="">{type === 'expense' ? d.common.choose : d.common.none}</option>
-                  {categories.filter((c) => c.category_type === type).map((c) => (
-                    <option key={c.id} value={c.id}>{c.name}</option>
-                  ))}
-                </select>
-              </label>
+              <>
+                <label>
+                  {d.common.category}
+                  <select
+                    name="category_id"
+                    required={type === 'expense'}
+                    value={categoryId}
+                    onChange={(e) => { setCategoryId(e.target.value); setCustomCategory(''); }}
+                  >
+                    <option value="">{type === 'expense' ? d.common.choose : d.common.none}</option>
+                    {categories.filter((c) => c.category_type === type).map((c) => (
+                      <option key={c.id} value={c.id}>{c.name}</option>
+                    ))}
+                  </select>
+                </label>
+                {categories.find((c) => c.id === categoryId && c.category_type === type)?.name.toLowerCase() === 'other' && (
+                  <label className="col-span-full">
+                    {d.quickAdd.customCategoryLabel}
+                    <input
+                      name="custom_category_name"
+                      maxLength={40}
+                      value={customCategory}
+                      onChange={(e) => setCustomCategory(e.target.value)}
+                      placeholder={d.quickAdd.customCategoryPlaceholder}
+                    />
+                  </label>
+                )}
+              </>
             )}
             <label className={type === 'transfer' ? 'col-span-full' : ''}>
               {type === 'transfer' ? d.common.fromAccount : d.common.account}

@@ -19,27 +19,35 @@ export function QuickPresetsPanel({
   categories: Category[];
   currency: string;
   locale: Locale;
-  onApply: (preset: { name: string; account_id: string; category_id: string; amount: string }) => void;
+  onApply: (preset: { name: string; account_id: string; category_id: string; amount: string; fee: string }) => void;
 }) {
   const d = getDict(locale);
   const openAccounts = accounts.filter((a) => !a.archived_at);
   const expenseCategories = categories.filter((c) => c.category_type === 'expense');
 
   const [editing, setEditing] = useState<ExpensePreset | 'new' | null>(null);
+  const [selectedCatId, setSelectedCatId] = useState('');
   const [reason, setReason] = useState<string | null>(null);
   const [managing, setManaging] = useState(false);
 
   const isAccountValid = (id: string | null) => Boolean(id && openAccounts.some((a) => a.id === id));
   const isCategoryValid = (id: string | null) => Boolean(id && expenseCategories.some((c) => c.id === id));
+  const selectedCatIsOther = expenseCategories.find((c) => c.id === selectedCatId)?.name.toLowerCase() === 'other';
+
+  const openEditor = (target: ExpensePreset | 'new', msg: string | null = null) => {
+    setReason(msg);
+    setEditing(target);
+    setSelectedCatId(target !== 'new' && isCategoryValid(target.category_id) ? target.category_id! : '');
+  };
 
   const handleTap = (p: ExpensePreset) => {
     const accOk = isAccountValid(p.account_id);
     const catOk = isCategoryValid(p.category_id);
     if (!accOk || !catOk) {
-      if (p.account_id && !accOk) setReason(d.quickAdd.presetAccountMissing);
-      else if (p.category_id && !catOk) setReason(d.quickAdd.presetCategoryMissing);
-      else setReason(fmt(d.quickAdd.setupPresetPrompt, { name: p.name }));
-      setEditing(p);
+      let msg = fmt(d.quickAdd.setupPresetPrompt, { name: p.name });
+      if (p.account_id && !accOk) msg = d.quickAdd.presetAccountMissing;
+      else if (p.category_id && !catOk) msg = d.quickAdd.presetCategoryMissing;
+      openEditor(p, msg);
       return;
     }
     setEditing(null);
@@ -49,6 +57,7 @@ export function QuickPresetsPanel({
       account_id: p.account_id!,
       category_id: p.category_id!,
       amount: p.amount ? String(p.amount) : '',
+      fee: p.fee && Number(p.fee) > 0 ? String(p.fee) : '',
     });
   };
 
@@ -60,7 +69,7 @@ export function QuickPresetsPanel({
           {presets.length < 5 && (
             <button
               type="button"
-              onClick={() => { setReason(null); setEditing('new'); }}
+              onClick={() => openEditor('new')}
               className="cursor-pointer text-xs font-bold text-birr hover:underline"
             >
               + {d.quickAdd.addPreset}
@@ -88,7 +97,7 @@ export function QuickPresetsPanel({
               <div key={p.id} className="flex flex-col gap-1">
                 <button
                   type="button"
-                  onClick={() => (managing ? (setReason(null), setEditing(p)) : handleTap(p))}
+                  onClick={() => (managing ? openEditor(p) : handleTap(p))}
                   className={`flex min-h-[54px] cursor-pointer flex-col items-start justify-center rounded-xl border px-3 py-2 text-left transition ${
                     needsSetup
                       ? 'border-dashed border-birr/50 bg-white hover:border-birr'
@@ -100,7 +109,7 @@ export function QuickPresetsPanel({
                     {needsSetup
                       ? d.quickAdd.presetTapSetup
                       : p.amount
-                        ? `${formatMoney(p.amount, currency)} · ${cat.name}`
+                        ? `${formatMoney(p.amount, currency)}${p.fee && Number(p.fee) > 0 ? ` + ${formatMoney(p.fee, currency)}` : ''} · ${cat.name}`
                         : `${cat.name} · ${acc.account_name}`}
                   </span>
                 </button>
@@ -108,7 +117,7 @@ export function QuickPresetsPanel({
                   <div className="flex gap-1">
                     <button
                       type="button"
-                      onClick={() => { setReason(null); setEditing(p); }}
+                      onClick={() => openEditor(p)}
                       className="btn-soft flex-1 px-2! py-1! text-[11px]!"
                     >
                       {d.common.edit}
@@ -182,7 +191,8 @@ export function QuickPresetsPanel({
               <select
                 name="category_id"
                 required
-                defaultValue={editing !== 'new' && isCategoryValid(editing.category_id) ? editing.category_id! : ''}
+                value={selectedCatId}
+                onChange={(e) => setSelectedCatId(e.target.value)}
               >
                 <option value="">{d.common.choose}</option>
                 {expenseCategories.map((c) => (
@@ -190,12 +200,31 @@ export function QuickPresetsPanel({
                 ))}
               </select>
             </label>
-            <label className="col-span-full">
+            {selectedCatIsOther && (
+              <label className="col-span-full">
+                {d.quickAdd.customCategoryLabel}
+                <input
+                  name="custom_category_name"
+                  maxLength={40}
+                  placeholder={d.quickAdd.customCategoryPlaceholder}
+                />
+              </label>
+            )}
+            <label>
               {fmt(d.quickAdd.presetAmountOptional, { cur: currency })}
               <input
                 name="amount"
                 inputMode="decimal"
                 defaultValue={editing !== 'new' && editing.amount ? String(editing.amount) : ''}
+                placeholder="0.00"
+              />
+            </label>
+            <label>
+              {fmt(d.quickAdd.presetFeeOptional, { cur: currency })}
+              <input
+                name="fee"
+                inputMode="decimal"
+                defaultValue={editing !== 'new' && editing.fee && Number(editing.fee) > 0 ? String(editing.fee) : ''}
                 placeholder="0.00"
               />
             </label>

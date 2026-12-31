@@ -73,6 +73,7 @@ export type ExpensePreset = {
   account_id: string | null;
   category_id: string | null;
   amount: number | null;
+  fee?: number;
   sort_order: number;
 };
 
@@ -113,7 +114,7 @@ export async function loadLists(db: SupabaseClient) {
 export async function loadExpensePresets(db: SupabaseClient): Promise<ExpensePreset[]> {
   const { data, error } = await db
     .from('expense_presets')
-    .select('id,name,account_id,category_id,amount,sort_order')
+    .select('id,name,account_id,category_id,amount,fee,sort_order')
     .order('sort_order')
     .order('created_at');
   if (error || !Array.isArray(data)) return [];

@@ -70,6 +70,32 @@ export async function deleteAccount(_: State, fd: FormData): Promise<State> {
   return done(error, 'Account deleted.');
 }
 
+async function resolveCustomCategory(
+  supabase: Awaited<ReturnType<typeof requireUser>>['supabase'],
+  catType: 'income' | 'expense',
+  rawName: string,
+): Promise<string | null> {
+  const name = rawName.trim().slice(0, 40);
+  if (!name) return null;
+  const { data: existing } = await supabase
+    .from('categories')
+    .select('id')
+    .eq('category_type', catType)
+    .ilike('name', name)
+    .maybeSingle();
+  if (existing?.id) return existing.id;
+  const { data: created } = await supabase
+    .from('categories')
+    .insert({
+      name,
+      category_type: catType,
+      ...(catType === 'expense' ? { budget_bucket: 'wants' } : {}),
+    })
+    .select('id')
+    .single();
+  return created?.id ?? null;
+}
+
 export async function saveTransaction(_: State, fd: FormData): Promise<State> {
   const { supabase } = await requireUser();
   const type = text(fd, 'transaction_type');
@@ -85,11 +111,17 @@ export async function saveTransaction(_: State, fd: FormData): Promise<State> {
   if (date > todayISO()) return { error: 'Transaction date cannot be in the future.' };
   if (!description) return { error: 'Add a description.' };
   const transfer = type === 'transfer';
+  let categoryId = transfer ? null : text(fd, 'category_id') || null;
+  const customCategory = text(fd, 'custom_category_name');
+  if (!transfer && customCategory && (type === 'income' || type === 'expense')) {
+    const resolved = await resolveCustomCategory(supabase, type, customCategory);
+    if (resolved) categoryId = resolved;
+  }
   const row = {
     transaction_type: type, amount, fee, description, transaction_date: date,
     account_id: text(fd, 'account_id'),
     destination_account_id: transfer ? text(fd, 'destination_account_id') : null,
-    category_id: transfer ? null : text(fd, 'category_id') || null,
+    category_id: categoryId,
   };
   if (!row.account_id) return { error: 'Choose an account.' };
   if (transfer && row.account_id === row.destination_account_id) return { error: 'Choose two different accounts.' };
@@ -396,16 +428,25 @@ export async function saveExpensePreset(_: State, fd: FormData): Promise<State> 
   const id = text(fd, 'id');
   const name = text(fd, 'name');
   const accountId = text(fd, 'account_id') || null;
-  const categoryId = text(fd, 'category_id') || null;
+  let categoryId = text(fd, 'category_id') || null;
+  const customCategory = text(fd, 'custom_category_name');
+  if (customCategory) {
+    const resolved = await resolveCustomCategory(supabase, 'expense', customCategory);
+    if (resolved) categoryId = resolved;
+  }
   const rawAmount = text(fd, 'amount');
   const amount = rawAmount ? parseAmount(rawAmount) : null;
+  const rawFee = text(fd, 'fee');
+  const fee = rawFee ? parseAmount(rawFee, { allowZero: true }) : '0';
   if (!name || name.length > 40) return { error: 'Enter a preset name (1–40 characters).' };
   if (rawAmount && !amount) return { error: 'Enter a valid amount greater than zero, or leave it blank.' };
+  if (fee === null) return { error: 'Enter the fee as zero or a positive number with up to 2 decimals.' };
   const row = {
     name,
     account_id: accountId,
     category_id: categoryId,
     amount,
+    fee,
   };
   const { error } = id
     ? await supabase.from('expense_presets').update(row).eq('id', id).select('id').single()
