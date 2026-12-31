@@ -176,6 +176,13 @@ export const en = {
     dueInDaysBadge: 'Due in {n}d',
     loanLentReminder: '{name} owes you',
     loanBorrowedReminder: 'You owe {name}',
+    safeToSpendTitle: 'Safe to spend today',
+    safeToSpendStart: 'Start of today: {amount} · Spent today: {spent}',
+    safeToSpendOver: 'Over budget by {amount}',
+    safeToSpendNoPlan: 'Choose a monthly budget plan to see how much is safe to spend today.',
+    safeToSpendChoosePlan: 'Choose a plan',
+    safeToSpendExplain: 'How this is calculated',
+    safeToSpendFormula: '({alloc} Needs + Wants − {before} spent before today − {bills} unpaid bills this month) ÷ {days} days left = {start} at start of today − {today} spent today.',
   },
   tx: {
     title: 'Transactions',

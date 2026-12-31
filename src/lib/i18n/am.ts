@@ -178,6 +178,13 @@ export const am: Dict = {
     dueInDaysBadge: 'በ {n} ቀን ውስጥ',
     loanLentReminder: '{name} ይከፍልዎታል',
     loanBorrowedReminder: 'ለ{name} ይከፍላሉ',
+    safeToSpendTitle: 'ዛሬ ለማውጣት ደህንነቱ የተጠበቀ',
+    safeToSpendStart: 'የዛሬ መነሻ፡ {amount} · ዛሬ የወጣ፡ {spent}',
+    safeToSpendOver: 'ከበጀቱ በ {amount} አልፏል',
+    safeToSpendNoPlan: 'ዛሬ ምን ያህል ማውጣት እንደሚችሉ ለማየት ወርሃዊ የበጀት ዕቅድ ይምረጡ።',
+    safeToSpendChoosePlan: 'ዕቅድ ይምረጡ',
+    safeToSpendExplain: 'እንዴት እንደተሰላ',
+    safeToSpendFormula: '({alloc} ፍላጎቶች + ምኞቶች − {before} ከዛሬ በፊት የወጣ − {bills} በዚህ ወር ያልተከፈሉ ሂሳቦች) ÷ {days} የቀሩ ቀናት = {start} በዛሬ መነሻ − {today} ዛሬ የወጣ።',
   },
   tx: {
     title: 'ግብይቶች',
