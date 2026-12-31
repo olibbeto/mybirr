@@ -1,14 +1,15 @@
 'use client';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { saveDailyWork, saveTransaction } from '@/app/actions/data';
 import { formatDisplayDate } from '@/lib/dates';
 import { gregorianToEthiopian, isoToJdn, jdnToIso, type CalendarMode } from '@/lib/ethiopian';
 import { fmt, getDict, type Locale } from '@/lib/i18n';
 import { formatMoney } from '@/lib/money';
 import type { ParsedSms } from '@/lib/sms-parser';
-import type { Account, Category, Tx } from '@/lib/transactions';
+import type { Account, Category, ExpensePreset, Tx } from '@/lib/transactions';
 import { ActionForm } from './ActionForm';
 import { DateField } from './DateField';
+import { QuickPresetsPanel } from './QuickPresetsPanel';
 import { SmsPastePanel } from './SmsPastePanel';
 
 function mondayOfWeek(iso: string): string {
@@ -32,6 +33,7 @@ export function TransactionForm({
   calendar = 'gregorian',
   expenseOnly = false,
   defaultDailyRate = null,
+  presets = [],
 }: {
   accounts: Account[];
   categories: Category[];
@@ -42,6 +44,7 @@ export function TransactionForm({
   calendar?: CalendarMode;
   expenseOnly?: boolean;
   defaultDailyRate?: number | null;
+  presets?: ExpensePreset[];
 }) {
   const d = getDict(locale);
   const open = accounts.filter((a) => !a.archived_at);
@@ -63,9 +66,23 @@ export function TransactionForm({
   const [weekMonday, setWeekMonday] = useState(() => mondayOfWeek(today));
   const [selectedDays, setSelectedDays] = useState<string[]>([today]);
 
+  const amountInputRef = useRef<HTMLInputElement>(null);
   const [suggestedTransferDest, setSuggestedTransferDest] = useState<{ id: string; name: string } | null>(null);
   const options = open.map((a) => <option key={a.id} value={a.id}>{a.account_name}</option>);
   if (!open.length) return <p className="empty">{d.tx.createAccountFirst}</p>;
+
+  const handlePresetApply = (preset: { name: string; account_id: string; category_id: string; amount: string }) => {
+    setType('expense');
+    setDate(today);
+    setDescription(preset.name);
+    setAccountId(preset.account_id);
+    setCategoryId(preset.category_id);
+    setAmount(preset.amount);
+    setFee('');
+    if (!preset.amount) {
+      requestAnimationFrame(() => amountInputRef.current?.focus());
+    }
+  };
 
   const handleSms = (parsed: ParsedSms, matchedAccountId?: string, matchedDestAccount?: Account) => {
     if (!expenseOnly && parsed.transaction_type) {
@@ -130,6 +147,16 @@ export function TransactionForm({
 
   return (
     <div>
+      {!tx && expenseOnly && (
+        <QuickPresetsPanel
+          presets={presets}
+          accounts={accounts}
+          categories={categories}
+          currency={currency}
+          locale={locale}
+          onApply={handlePresetApply}
+        />
+      )}
       {!tx && <SmsPastePanel locale={locale} accounts={open} onParsed={handleSms} />}
       {!tx && !expenseOnly && suggestedTransferDest && type !== 'transfer' && (
         <div
@@ -344,6 +371,7 @@ export function TransactionForm({
             <label>
               {d.common.amount} ({currency})
               <input
+                ref={amountInputRef}
                 name="amount"
                 inputMode="decimal"
                 required

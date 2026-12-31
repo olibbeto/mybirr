@@ -67,16 +67,33 @@ export type LoanRepayment = {
   note: string;
   created_at: string;
 };
-export type Filters = { q?: string; type?: string; category?: string; account?: string; from?: string; to?: string };
+export type ExpensePreset = {
+  id: string;
+  name: string;
+  account_id: string | null;
+  category_id: string | null;
+  amount: number | null;
+  sort_order: number;
+};
+
+export type Filters = { q?: string; type?: string; category?: string; account?: string; from?: string; to?: string; unbudgeted?: string };
 
 export const ACCOUNT_TYPES: Record<string, string> = { bank: 'Bank', mobile_money: 'Mobile money', cash: 'Cash', other: 'Other' };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function filteredTransactions(db: SupabaseClient, f: Filters) {
+export function filteredTransactions(db: SupabaseClient, f: Filters, budgetedCategoryIds: string[] = []) {
   let query = db.from('transactions').select('*', { count: 'exact' })
     .order('transaction_date', { ascending: false }).order('created_at', { ascending: false }).order('id');
   if (f.q) query = query.ilike('description', `%${f.q.replace(/[\\%_]/g, '\\$&')}%`);
-  if (f.type && ['income', 'expense', 'transfer'].includes(f.type)) query = query.eq('transaction_type', f.type);
+  if (f.unbudgeted === '1') {
+    query = query.eq('transaction_type', 'expense');
+    const validIds = budgetedCategoryIds.filter((id) => UUID.test(id));
+    if (validIds.length > 0) {
+      query = query.or(`category_id.is.null,category_id.not.in.(${validIds.join(',')})`);
+    }
+  } else if (f.type && ['income', 'expense', 'transfer'].includes(f.type)) {
+    query = query.eq('transaction_type', f.type);
+  }
   if (f.category && UUID.test(f.category)) query = query.eq('category_id', f.category);
   if (f.account && UUID.test(f.account)) query = query.or(`account_id.eq.${f.account},destination_account_id.eq.${f.account}`);
   if (f.from && isDate(f.from)) query = query.gte('transaction_date', f.from);
@@ -91,4 +108,14 @@ export async function loadLists(db: SupabaseClient) {
   ]);
   if (a.error || c.error) throw new Error('Could not load your accounts and categories.');
   return { accounts: a.data as Account[], categories: c.data as Category[] };
+}
+
+export async function loadExpensePresets(db: SupabaseClient): Promise<ExpensePreset[]> {
+  const { data, error } = await db
+    .from('expense_presets')
+    .select('id,name,account_id,category_id,amount,sort_order')
+    .order('sort_order')
+    .order('created_at');
+  if (error || !Array.isArray(data)) return [];
+  return data as ExpensePreset[];
 }

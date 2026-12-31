@@ -106,7 +106,29 @@ set local role anon;
 select pg_temp.fails('select * from public.accounts', 'anonymous has no access to accounts');
 select pg_temp.fails('select * from public.loans', 'anonymous has no access to loans');
 select pg_temp.fails('select * from public.recurring_transactions', 'anonymous has no access to recurring');
+select pg_temp.fails('select * from public.expense_presets', 'anonymous has no access to expense_presets');
+select pg_temp.fails('select * from public.budget_rollovers', 'anonymous has no access to budget_rollovers');
 select pg_temp.fails('select public.delete_my_account()', 'anonymous cannot delete accounts');
+
+-- 6b. Two-user isolation for expense_presets
+set local role authenticated;
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+insert into public.expense_presets (name, amount) values ('A Taxi', 50);
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+select pg_temp.ok((select count(*) from public.expense_presets where name = 'A Taxi') = 0, 'B cannot see A''s expense presets');
+update public.expense_presets set name = 'hacked' where name = 'A Taxi';
+delete from public.expense_presets where name = 'A Taxi';
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+select pg_temp.ok((select count(*) from public.expense_presets where name = 'A Taxi') = 1, 'B cannot update or delete A''s expense presets');
+
+-- 6c. Two-user isolation for budget_rollovers
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+insert into public.savings_goals (goal_name, target_amount) values ('A Goal', 1000);
+insert into public.budget_rollovers (period_key, goal_id, amount)
+select '2026-11', id, 100 from public.savings_goals where goal_name = 'A Goal' limit 1;
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+select pg_temp.ok((select count(*) from public.budget_rollovers where period_key = '2026-11') = 0, 'B cannot see A''s budget rollovers');
+select pg_temp.fails('insert into public.budget_rollovers (period_key, goal_id, amount) values (''2026-11'', (select id from public.savings_goals limit 1), 50)', 'B cannot link a rollover to A''s goal');
 
 -- 7. Self-service account deletion removes all user data and leaves user B untouched
 set local role authenticated;

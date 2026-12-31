@@ -111,7 +111,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const soonLoanLimit = jdnToIso(isoToJdn(today) + 7);
   const yesterday = jdnToIso(isoToJdn(today) - 1);
 
-  const [lists, totals, periodRes, todayRes, dailyRes, recent, dueRes, dueLoansRes, nwRes] = await Promise.all([
+  const [lists, totals, periodRes, todayRes, dailyRes, safeRes, recent, dueRes, dueLoansRes, nwRes] = await Promise.all([
     loadLists(supabase),
     (calendar === 'ethiopian'
       ? supabase.rpc('eth_dashboard_totals', { p_date: today })
@@ -133,6 +133,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       p_from: ctx.start,
       p_to: ctx.end,
     }),
+    ctx.isCurrent
+      ? supabase.rpc('safe_to_spend_today', { p_from: ctx.start, p_to: ctx.end, p_today: today }).single()
+      : Promise.resolve({ data: null, error: null }),
     filteredTransactions(supabase, {}).limit(6),
     supabase.from('recurring_transactions').select('*').eq('active', true).lte('next_due_date', soonRecurringLimit).order('next_due_date'),
     supabase.from('loan_balances').select('*').neq('status', 'paid').not('due_date', 'is', null).lte('due_date', soonLoanLimit).order('due_date'),
@@ -144,6 +147,19 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const pt = periodRes.data as { income: number; expense: number; prev_income: number; prev_expense: number };
   const todayExp = (todayRes.data as { expense: number } | null)?.expense ?? 0;
   const dailyRows = (!dailyRes.error && Array.isArray(dailyRes.data) ? dailyRes.data : []) as Array<{ day: string; total: number }>;
+  const safeData = !safeRes.error && safeRes.data
+    ? (safeRes.data as {
+        has_plan: boolean;
+        needs_wants_allocation: number;
+        spent_before_today: number;
+        spent_today: number;
+        unpaid_bills: number;
+        days_left: number;
+        start_of_today: number;
+        left_today: number;
+        over_by: number;
+      })
+    : null;
   const nw = (nwRes.data ?? {
     available_balance: t.total_balance,
     owed_to_me: 0,
@@ -296,6 +312,56 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           <Link href="/loans" className="btn-soft">{d.dashboard.manageLoans}</Link>
         )}
       </section>
+
+      {ctx.isCurrent && safeData && (
+        <section className="card space-y-2">
+          {safeData.has_plan ? (
+            <>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-muted">{d.dashboard.safeToSpendTitle}</p>
+                  <p className={`metric amt mt-0.5! ${Number(safeData.over_by) > 0 ? 'text-spend' : 'text-birr'}`}>
+                    {formatMoney(safeData.left_today, cur)}
+                  </p>
+                  <p className="hint amt mt-1">
+                    {fmt(d.dashboard.safeToSpendStart, {
+                      amount: formatMoney(safeData.start_of_today, cur),
+                      spent: formatMoney(safeData.spent_today, cur),
+                    })}
+                    {Number(safeData.over_by) > 0 && (
+                      <span className="ml-2 font-bold text-spend">
+                        · {fmt(d.dashboard.safeToSpendOver, { amount: formatMoney(safeData.over_by, cur) })}
+                      </span>
+                    )}
+                  </p>
+                </div>
+                <Link href="/budgets" className="btn-soft text-xs!">{d.nav.budgets}</Link>
+              </div>
+              <details>
+                <summary className="cursor-pointer text-xs font-bold text-birr">{d.dashboard.safeToSpendExplain}</summary>
+                <p className="hint amt mt-1.5">
+                  {fmt(d.dashboard.safeToSpendFormula, {
+                    alloc: formatMoney(safeData.needs_wants_allocation, cur),
+                    before: formatMoney(safeData.spent_before_today, cur),
+                    bills: formatMoney(safeData.unpaid_bills, cur),
+                    days: safeData.days_left,
+                    start: formatMoney(safeData.start_of_today, cur),
+                    today: formatMoney(safeData.spent_today, cur),
+                  })}
+                </p>
+              </details>
+            </>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-bold text-muted">{d.dashboard.safeToSpendTitle}</p>
+                <p className="hint mt-1">{d.dashboard.safeToSpendNoPlan}</p>
+              </div>
+              <Link href="/budgets" className="btn text-xs!">{d.dashboard.safeToSpendChoosePlan}</Link>
+            </div>
+          )}
+        </section>
+      )}
 
       <section>
         <div className="mb-3 flex items-center justify-between gap-2">

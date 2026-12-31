@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { addCategory, deleteBudget, saveBudget, updateCategoryBucket } from '@/app/actions/data';
+import { addCategory, deleteBudget, rolloverBudgetToGoal, saveBudget, updateCategoryBucket } from '@/app/actions/data';
 import { ActionForm } from '@/components/ActionForm';
 import { Breakdown } from '@/components/Charts';
 import { SmartBudgetPlanner } from '@/components/SmartBudgetPlanner';
@@ -111,14 +111,42 @@ export default async function Budgets() {
 
   const range = computePeriodRange(plan, today, calendar);
 
-  const [progressRes, summaryRes, spendingRes] = await Promise.all([
+  const prevPeriod = calendar === 'ethiopian'
+    ? (() => {
+        const curEth = ethPeriodBounds(today);
+        const prev = ethPeriodBounds(jdnToIso(isoToJdn(curEth.start) - 1));
+        return { key: `eth-${prev.year}-${prev.month}`, from: prev.start, to: prev.end, label: formatEthMonthLabel(prev.year, prev.month, locale) };
+      })()
+    : (() => {
+        const prevEnd = jdnToIso(isoToJdn(monthStart(today)) - 1);
+        const prevStart = monthStart(prevEnd);
+        const label = new Intl.DateTimeFormat(locale === 'am' ? 'am-ET' : 'en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+          .format(new Date(prevStart + 'T00:00:00Z'));
+        return { key: prevStart.slice(0, 7), from: prevStart, to: prevEnd, label };
+      })();
+
+  const [progressRes, summaryRes, spendingRes, prevSummaryRes, goalsRes, rolloverRes] = await Promise.all([
     supabase.rpc('budget_period_progress', { p_from: range.from, p_to: range.to, p_scale: range.scale }),
     supabase.rpc('budget_period_summary', { p_from: range.from, p_to: range.to, p_prev_from: range.prevFrom, p_prev_to: range.prevTo }).single(),
     supabase.rpc('category_spending', { p_from: range.from, p_to: range.to }),
+    planRes.data
+      ? supabase.rpc('budget_period_summary', { p_from: prevPeriod.from, p_to: prevPeriod.to, p_prev_from: prevPeriod.from, p_prev_to: prevPeriod.to }).single()
+      : Promise.resolve({ data: null, error: null }),
+    supabase.from('savings_goals').select('id,goal_name').order('created_at'),
+    supabase.from('budget_rollovers').select('id').eq('period_key', prevPeriod.key).maybeSingle(),
   ]);
   if (progressRes.error || summaryRes.error || spendingRes.error) {
     throw new Error('Could not load budgets.');
   }
+
+  const prevSum = prevSummaryRes.data as SummaryRow | null;
+  const prevAlloc = prevSum
+    ? Math.round(Math.max(0, Number(prevSum.period_income) + plan.expected_income) * ((plan.needs_pct + plan.wants_pct) / 100) * 100) / 100
+    : 0;
+  const prevSpent = prevSum ? Number(prevSum.needs_spent) + Number(prevSum.wants_spent) : 0;
+  const prevLeftover = Math.round((prevAlloc - prevSpent) * 100) / 100;
+  const goalsList = (goalsRes.data ?? []) as Array<{ id: string; goal_name: string }>;
+  const canRollover = Boolean(planRes.data && !rolloverRes.error && !rolloverRes.data && prevLeftover > 0 && goalsList.length > 0);
 
   const progress = (progressRes.data ?? []) as ProgressRow[];
   const sum = summaryRes.data as SummaryRow;
@@ -237,6 +265,39 @@ export default async function Budgets() {
       />
 
       {/* Category Budgets & Custom Limits */}
+      {canRollover && (
+        <section className="card border-birr/30! bg-[#f2fbf7]! space-y-3">
+          <div>
+            <h2 className="text-deep">{fmt(d.budgets.rolloverTitle, { month: prevPeriod.label })}</h2>
+            <p className="hint amt mt-0.5">{fmt(d.budgets.rolloverAvailable, { month: prevPeriod.label, amount: formatMoney(prevLeftover, cur) })}</p>
+          </div>
+          <ActionForm action={rolloverBudgetToGoal} submit={d.budgets.rolloverSubmit} workingLabel={d.common.working}>
+            <input type="hidden" name="period_key" value={prevPeriod.key} />
+            <input type="hidden" name="from_date" value={prevPeriod.from} />
+            <input type="hidden" name="to_date" value={prevPeriod.to} />
+            <label>
+              {d.budgets.rolloverGoalLabel}
+              <select name="goal_id" required>
+                {goalsList.map((g) => (
+                  <option key={g.id} value={g.id}>{g.goal_name}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              {fmt(d.budgets.rolloverAmountLabel, { cur })}
+              <input
+                name="amount"
+                inputMode="decimal"
+                required
+                defaultValue={String(prevLeftover)}
+                placeholder={String(prevLeftover)}
+              />
+            </label>
+          </ActionForm>
+          <p className="hint font-semibold text-deep/85!">{d.budgets.rolloverNoBalanceNote}</p>
+        </section>
+      )}
+
       <section className="space-y-3">
         <h2>{d.budgets.customSectionTitle}</h2>
         <div className="grid items-start gap-3 lg:grid-cols-2">
