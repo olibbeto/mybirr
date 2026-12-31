@@ -61,6 +61,7 @@ export const am: Dict = {
     newer: 'አዳዲስ',
     older: 'የቆዩ',
     quickAdd: 'ፈጣን ወጪ',
+    offlineBanner: 'ከኢንተርኔት ተቋርጠዋል። ለማስቀመጥ እንደገና ይገናኙ።',
     or: 'ወይም',
     notFound: 'ገጹ አልተገኘም',
     goDashboard: 'ወደ ዋና ገጽ ሂድ',

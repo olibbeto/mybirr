@@ -59,6 +59,7 @@ export const en = {
     newer: 'Newer',
     older: 'Older',
     quickAdd: 'Quick add',
+    offlineBanner: "You're offline. Reconnect to save.",
     or: 'or',
     notFound: 'Page not found',
     goDashboard: 'Go to dashboard',
